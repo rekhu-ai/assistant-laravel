@@ -115,7 +115,6 @@ final class Conversation
         return implode(' ', array_map(fn ($m) => trim($m['content']), array_filter($this->messages, fn ($m) => $m['role'] === 'user' && is_string($m['content']))));
     }
 
-    /** Who a conversation belongs to: a user by class and id, a visitor by their anonymous id. */
     /**
      * Who a conversation belongs to. With tenantUsing() the tenant is part of it (tenant:{id}|App\Models\User:3): with
      * a users table per tenant, user 3 of one tenant is not user 3 of another. Without it the key is as it always was.

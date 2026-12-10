@@ -73,6 +73,16 @@ class Knowers
         return $tools;
     }
 
+    /** What the model is told on top of the tools: with Seshat, how to speak about the print files a user attached. */
+    public static function prompt(array $installed): ?string
+    {
+        if (! in_array('seshat', $installed, true)) {
+            return null;
+        }
+
+        return 'For print work, say what an attached file says plainly: a picture\'s size at its resolution, a PDF\'s page size and bleed, a colour mode, a locked PDF. Only what the list of attached files or the file itself shows; never guess a value that is not there.';
+    }
+
     public static function handles(string $name, array $installed): bool
     {
         [$knower] = explode('_', $name, 2) + [null];

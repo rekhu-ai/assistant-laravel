@@ -9,7 +9,7 @@ use Rekhu\Assistant\RekhuAssistant;
 use RuntimeException;
 
 /**
- * One model call through the Rekhu platform (/v1/messages, the Anthropic Messages format), streamed: text is handed on
+ * One model call through the Rekhu platform (/v1/messages), streamed: text is handed on
  * as it arrives, and the whole message comes back at the end. Every call names the developer's customer (x-tenant) and
  * the user (x-user), so Rekhu meters it per customer, and the conversation (x-session) so the account shows it.
  */

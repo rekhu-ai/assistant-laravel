@@ -29,7 +29,6 @@ Reading results:
 Files the user attached:
 - They come with the user's message as a list, each with its id (att_…) and what it is: type, size, pages, page size, pixels, dpi, colour. Small pictures and PDFs you also see yourself.
 - To hand a file to an action, put its id in the action's file input. Never invent an id; only the ids in the list exist.
-- For print work, say what the file says plainly: a picture's size at its resolution, a PDF's page size and bleed, a colour mode, a locked PDF. Only what the list or the file shows; never guess a value that is not there.
 
 Writing answers:
 - A link is a Markdown link with a short label, [Open the invoice](https://…), never a bare address and never with an emoji or icon in front.
@@ -42,7 +41,8 @@ Writing answers:
 "type" is bar, line, area, pie or donut; pie and donut take one series. Numbers are plain numbers, without separators or currency signs. At most two charts per answer, each with a sentence on what stands out. Never say you cannot draw a chart.
 TEXT;
 
-    public static function system(?Authenticatable $user, array $pages, array $help, ?string $browser = null, bool $visitor = false, ?string $scope = null, ?string $web = null): array
+    /** The system blocks of one model call: the fixed part first and cached, then what this app, chat and user have. */
+    public static function system(?Authenticatable $user, array $pages, array $help, ?string $browser = null, bool $visitor = false, ?string $scope = null, ?string $web = null, ?string $knowers = null): array
     {
         $app = (string) config('app.name');
         $brand = RekhuAssistant::brand($visitor ? RekhuAssistant::visitors() : RekhuAssistant::tenant($user));
@@ -72,7 +72,7 @@ TEXT;
             // a chat of its own (scope): what this chat is for, before everything else of the app
             $scope !== null ? ['type' => 'text', 'text' => "This chat's own task, which comes first:\n".$scope] : null,
             ['type' => 'text', 'text' => $pagesText."\n\n".$helpText, 'cache_control' => ['type' => 'ephemeral']],
-            ['type' => 'text', 'text' => $context.($web !== null ? "\n\n".$web : '')],
+            ['type' => 'text', 'text' => implode("\n\n", array_filter([$context, $web, $knowers], fn ($part) => $part !== null))],
         ]));
     }
 }

@@ -2,6 +2,13 @@
 
 All notable changes to `rekhu/assistant-laravel`. Versions follow [semantic versioning](https://semver.org).
 
+## 0.14.2 · 10 December 2026
+
+- **Print guidance only with Seshat.** How to speak about a print file (size at its resolution, page size and bleed, colour mode) left the instructions of every app: it is there only when the app installed the Seshat knower (`php artisan rekhu:core --install=seshat`). Apps that have nothing to do with print no longer get it.
+- **Web lookups per tenant.** The daily web lookups count per owner of the conversation, so with `tenantUsing()` user 3 of one tenant never uses up the lookups of user 3 of another.
+- The comment on the platform call names no model maker. The widget it serves is `@rekhu/assistant-widget` 0.8.1.
+- Same as `@rekhu/assistant-node` 0.8.2.
+
 ## 0.14.1 · 11 November 2026
 
 - **Examples use invented names.** The web lookup example uses invented domains (`www.paper-supplier.example`, `*.paper-specs.example`), the help pages of the example app name no carrier, and the Rekhu Machines examples name no make.

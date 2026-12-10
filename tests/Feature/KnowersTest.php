@@ -132,6 +132,23 @@ final class KnowersTest extends TestCase
         Http::assertNotSent(fn (Sent $r) => str_contains(json_encode($r['tools'] ?? []), 'seshat_'));
     }
 
+    public function test_the_print_guidance_is_in_the_instructions_only_with_seshat_installed(): void
+    {
+        config(['rekhu.knowers' => ['machines']]);
+        $this->answers($this->streamed([['type' => 'text', 'text' => 'Hello.']], 'end_turn'));
+        $this->actingAs($this->user())->withHeaders($this->headers())->post('/rekhu/assistant/chat', ['message' => 'Hi'])->streamedContent();
+        config(['rekhu.knowers' => []]);
+        $this->answers($this->streamed([['type' => 'text', 'text' => 'Hello.']], 'end_turn'));
+        $this->actingAs($this->user())->withHeaders($this->headers())->post('/rekhu/assistant/chat', ['message' => 'Hi'])->streamedContent();
+        Http::assertSent(fn (Sent $r) => str_contains(json_encode($r['system'] ?? []), 'Files the user attached'));
+        Http::assertNotSent(fn (Sent $r) => str_contains(json_encode($r['system'] ?? []), 'For print work') || str_contains(json_encode($r['system'] ?? []), 'bleed'));
+
+        config(['rekhu.knowers' => ['seshat']]);
+        $this->answers($this->streamed([['type' => 'text', 'text' => 'Hello.']], 'end_turn'));
+        $this->actingAs($this->user())->withHeaders($this->headers())->post('/rekhu/assistant/chat', ['message' => 'Hi'])->streamedContent();
+        Http::assertSent(fn (Sent $r) => str_contains(json_encode($r['system'] ?? []), 'For print work, say what an attached file says plainly'));
+    }
+
     public function test_the_cards_speak_the_users_language(): void
     {
         $this->answers($this->streamed([['type' => 'text', 'text' => 'Welk formaat?']], 'end_turn'));

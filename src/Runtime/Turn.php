@@ -85,7 +85,7 @@ class Turn
         $answer = $this->conversation->nextId();
         $user = $this->visitor === null ? $this->request->user() : null;
         $platform = new Platform($user, $this->conversation->id, $this->visitor);
-        $system = Prompt::system($user, $this->pages, $this->help, $browser, $this->visitor !== null, Scopes::instructions($this->scope), Web::prompt($this->web));
+        $system = Prompt::system($user, $this->pages, $this->help, $browser, $this->visitor !== null, Scopes::instructions($this->scope), Web::prompt($this->web), Knowers::prompt($this->knowers));
         $model = RekhuAssistant::model($user, $this->request, $this->scope);
         $tools = $this->tools();
         $steps = $this->visitor === null ? (int) config('rekhu-assistant.max_steps', 8) : (int) config('rekhu-assistant.guests.max_steps', 4);
@@ -260,8 +260,7 @@ class Turn
         if (++$this->lookups > (int) $this->web['per_answer']) {
             return ['ok' => false, 'error' => 'no more web lookups in this answer: answer with what you have'];
         }
-        $who = $this->userRef !== null ? 'user:'.$this->userRef : 'visitor:'.$this->visitor;
-        if (! Web::allow($who, $this->web)) {
+        if (! Web::allow($this->conversation->ownerKey(), $this->web)) {
             return ['ok' => false, 'error' => 'the web lookups for today are used up: say so and answer with what you have'];
         }
         ($this->emit)(['type' => 'step', 'label' => __('rekhu-assistant::messages.web')]);
