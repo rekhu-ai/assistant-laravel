@@ -121,6 +121,8 @@ class UnpaidAttending extends Tool
 
     protected string|array|null $label = ['en' => 'Checking who has not paid'];
 
+    protected bool $readonly = true;
+
     public function handle(Request $request): array
     {
         return [['child' => 'Sara', 'branch' => $request->integer('branch'), 'asked_by' => $request->user()->getAuthIdentifier()]];

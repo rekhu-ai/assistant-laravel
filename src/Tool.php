@@ -17,6 +17,8 @@ use Rekhu\Assistant\Runtime\ToolContext;
  *     {
  *         protected string $description = 'Invoices past their due date and not paid: number, customer, amount and days overdue';
  *
+ *         protected bool $readonly = true;
+ *
  *         protected array $rules = ['days' => 'nullable|integer|min:1'];
  *
  *         public function authorize(?Authenticatable $user): bool
@@ -32,8 +34,8 @@ use Rekhu\Assistant\Runtime\ToolContext;
  *
  * handle() gets the input as the request (validated against $rules first; $request->user() is the user) and anything
  * else it asks for from the container. It returns an array, a model or collection, a JSON resource or response, or a
- * download, which the user then gets as a button. A tool that changes something sets $confirm, so the user clicks
- * Confirm first.
+ * download, which the user then gets as a button. A tool that only reads says $readonly = true and runs at once. Any other
+ * tool changes something: the user clicks Confirm first, unless it sets $confirm = false.
  *
  * A tool can do several steps in a row, the way a person in the app would:
  *
@@ -63,8 +65,11 @@ abstract class Tool
     /** What the user reads while it runs: a text or one per language. */
     protected string|array|null $label = null;
 
-    /** The user clicks Confirm before it runs. */
-    protected bool $confirm = false;
+    /** It only reads: it runs at once, without a confirmation and without a result card. */
+    protected bool $readonly = false;
+
+    /** The user clicks Confirm before a tool that changes something runs; false lets it run at once. */
+    protected bool $confirm = true;
 
     /** Offered to visitors of the public chat too. */
     protected bool $guests = false;
@@ -171,9 +176,16 @@ abstract class Tool
         return $this->label;
     }
 
+    /** Whether it only reads. */
+    public function readsOnly(): bool
+    {
+        return $this->readonly;
+    }
+
+    /** Whether the user confirms first: every tool that changes something, unless its $confirm is false. */
     public function confirms(): bool
     {
-        return $this->confirm;
+        return ! $this->readonly && $this->confirm;
     }
 
     public function forGuests(): bool

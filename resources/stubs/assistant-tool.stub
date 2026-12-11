@@ -23,6 +23,9 @@ class {{ class }} extends Tool
     // What the user reads while it runs.
     protected string|array|null $label = null;
 
+    // It only reads. Remove this line when it changes something: the user then clicks Confirm first.
+    protected bool $readonly = true;
+
     public function authorize(?Authenticatable $user): bool
     {
         return $user !== null;

@@ -66,7 +66,7 @@ return [
     'actions' => [
         'include' => [
             // 'invoices.download' => 'Download an invoice as PDF',
-            // 'POST api/orders/{order}/cancel' => ['description' => 'Cancel an order that has not shipped', 'confirm' => true],
+            // 'POST api/notifications/read' => ['description' => 'Mark all notifications of the user as read', 'confirm' => false],
         ],
         'exclude' => [
             // 'admin.*', '*.destroy', 'api/internal/*',

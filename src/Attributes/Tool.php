@@ -15,7 +15,8 @@ use Attribute;
  * the class of a form request (or any class with rules()) that several actions share. "inputs" says in a few words
  * what an input means (['status' => 'paid, pending or failed']). "fields" keeps only these fields of what the action
  * returns, for each record of a list (['id', 'name', 'address.city']), so a resource made for a page stays short.
- * "confirm" makes the user click to confirm first (always so for DELETE routes). "guests" offers it in the public chat
+ * The user clicks to confirm first on every route that changes something (any verb but GET); "confirm: false" lets
+ * such an action run at once, "confirm: true" asks on a GET too. "guests" offers it in the public chat
  * too, to visitors who are not signed in; its route must then work without login. "label" is what the user reads while
  * it runs and on its cards, short and in their words, a text or one per language (['en' => 'Looking up your orders',
  * 'nl' => …]); the description is for the assistant and is never shown.

@@ -21,6 +21,8 @@ class Actions
     /**
      * name => ['name', 'description', 'confirm', 'route', 'schema'] for the user; "all" ignores what the user may do.
      * Without a user (a visitor in the public chat) only the actions marked guests: true, on routes without login.
+     * An action that changes something (a route that is not a GET, a Tool class that is not $readonly) is confirmed by
+     * the user first, unless it says confirm false; a Tool class counts as a GET when it only reads, else as a POST.
      */
     public static function for(?Authenticatable $user, bool $all = false): array
     {
@@ -40,7 +42,7 @@ class Actions
                 'name' => $name,
                 'description' => $tool->description,
                 'label' => RekhuAssistant::translated($tool->label),
-                'confirm' => $tool->confirm ?? $verb === 'DELETE',
+                'confirm' => $tool->confirm ?? Routes::changes($route),
                 'verb' => $verb,
                 'uri' => $route->uri(),
                 'route' => $route,
@@ -61,8 +63,7 @@ class Actions
                 'description' => $tool->description(),
                 'label' => RekhuAssistant::translated($tool->label()),
                 'confirm' => $tool->confirms(),
-                // reading needs no card; a tool that changes something is confirmed first and gets one
-                'verb' => $tool->confirms() ? 'POST' : 'GET',
+                'verb' => $tool->readsOnly() ? 'GET' : 'POST',
                 'uri' => class_basename($class),
                 'class' => $class,
                 'schema' => Schema::of(null, $tool->rules(), $user, $tool->inputs()),

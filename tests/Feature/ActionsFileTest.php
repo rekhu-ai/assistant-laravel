@@ -80,15 +80,51 @@ final class ActionsFileTest extends TestCase
             'orders.destroy' => ['on' => false, 'description' => 'Removes an order', 'why_off' => 'removes data'],
             'POST newsletter' => ['on' => true, 'description' => 'Signs the user up for the newsletter', 'confirm' => true],
         ];
-        $merged = ActionsFile::merge($current, $proposal, ['orders.index', 'orders.destroy', 'POST newsletter']);
+        $merged = ActionsFile::merge($current, $proposal, ['orders.index' => 'GET', 'orders.destroy' => 'DELETE', 'POST newsletter' => 'POST']);
 
         $this->assertSame('My own words', $merged['entries']['orders.index']['description']);
         $this->assertFalse($merged['entries']['POST newsletter']['on'], 'new is always off');
         $this->assertSame('new', $merged['entries']['POST newsletter']['state']);
         $this->assertSame('on', $merged['entries']['POST newsletter']['proposed']);
+        $this->assertArrayNotHasKey('confirm', $merged['entries']['POST newsletter'], 'a POST confirms by itself');
         $this->assertSame('gone', $merged['entries']['old.route']['state']);
         $this->assertTrue($merged['entries']['old.route']['on'], 'a gone entry is marked, not removed');
         $this->assertSame(['orders.destroy', 'POST newsletter'], $merged['added']);
+    }
+
+    public function test_a_changing_action_from_the_file_is_confirmed_unless_it_says_false_and_a_read_never(): void
+    {
+        $this->writeFile([
+            'POST newsletter' => ['on' => true, 'name' => 'newsletter', 'description' => 'Signs the user up for the newsletter by email'],
+            'orders.index' => ['on' => true, 'description' => 'Lists the orders of the user with number, status and total'],
+        ]);
+        $actions = Actions::for($this->user());
+        $this->assertTrue($actions['newsletter']['confirm']);
+        $this->assertFalse($actions['orders_index']['confirm']);
+
+        $this->writeFile(['POST newsletter' => ['on' => true, 'name' => 'newsletter', 'confirm' => false, 'description' => 'Signs the user up for the newsletter by email']]);
+        $this->assertFalse(Actions::for($this->user())['newsletter']['confirm']);
+    }
+
+    public function test_the_scan_writes_confirm_only_where_the_route_does_not_decide_it(): void
+    {
+        $proposal = [
+            'orders.index' => ['on' => true, 'description' => 'Lists the orders', 'confirm' => false],
+            'invoices.export' => ['on' => true, 'description' => 'Sends the invoices by email', 'confirm' => true],
+            'orders.destroy' => ['on' => false, 'description' => 'Removes an order', 'confirm' => true],
+            'POST newsletter' => ['on' => true, 'description' => 'Signs the user up', 'confirm' => false],
+            'orders.update' => ['on' => true, 'description' => 'Changes an order', 'confirm' => true],
+        ];
+        $verbs = ['orders.index' => 'GET', 'invoices.export' => 'GET', 'orders.destroy' => 'DELETE', 'POST newsletter' => 'POST', 'orders.update' => 'PUT'];
+        $entries = ActionsFile::merge([], $proposal, $verbs)['entries'];
+
+        $this->assertSame(['invoices.export'], array_keys(array_filter($entries, fn ($e) => array_key_exists('confirm', $e))));
+        $this->assertTrue($entries['invoices.export']['confirm']);
+        $this->assertStringNotContainsString("'confirm' => false", (string) preg_replace('~^//.*$~m', '', ActionsFile::render($entries)));
+
+        // what the developer wrote stays, an explicit false included
+        $mine = ['POST newsletter' => ['on' => true, 'description' => 'Mine', 'confirm' => false]];
+        $this->assertFalse(ActionsFile::merge($mine, $proposal, $verbs)['entries']['POST newsletter']['confirm']);
     }
 
     public function test_the_file_written_reads_back_the_same(): void
@@ -140,6 +176,8 @@ final class ActionsFileTest extends TestCase
         $entries = ActionsFile::all();
         $this->assertFalse($entries['orders.index']['on']);
         $this->assertSame('on', $entries['orders.index']['proposed']);
+        $this->assertArrayNotHasKey('confirm', $entries['orders.index']);
+        $this->assertStringNotContainsString("'confirm'", (string) preg_replace('~^//.*$~m', '', file_get_contents($this->file)));
         $this->assertFileExists(dirname($this->file).'/questions.php');
 
         // a second scan only sends what the file does not have yet

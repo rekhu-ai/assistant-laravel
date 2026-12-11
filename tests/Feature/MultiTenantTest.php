@@ -190,6 +190,8 @@ class QuoteMarketplace extends Tool
 
     protected array $rules = ['product' => 'required|string'];
 
+    protected bool $readonly = true;
+
     public function handle(Request $request): array
     {
         $this->step('Comparing 2 suppliers…');

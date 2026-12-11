@@ -78,4 +78,10 @@ class Routes
     {
         return collect($route->methods())->first(fn ($m) => $m !== 'HEAD') ?? 'GET';
     }
+
+    /** Whether the route changes something: every verb but GET (and its HEAD). */
+    public static function changes(Route $route): bool
+    {
+        return self::verb($route) !== 'GET';
+    }
 }

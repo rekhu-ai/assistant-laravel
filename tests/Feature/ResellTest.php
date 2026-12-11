@@ -219,6 +219,8 @@ class PriceTool extends Tool
 
     protected array $rules = ['quantity' => 'required|integer'];
 
+    protected bool $readonly = true;
+
     public function name(): string
     {
         return 'price';
@@ -233,6 +235,8 @@ class PriceTool extends Tool
 class CompareSuppliers extends Tool
 {
     protected string $description = 'Compares the suppliers of a product on price and delivery';
+
+    protected bool $readonly = true;
 
     public function name(): string
     {
@@ -250,6 +254,8 @@ class AttachArtwork extends Tool
     protected string $description = 'Attaches a print file the user attached to one of their orders';
 
     protected array $rules = ['order' => 'required|string', 'artwork' => 'required|file|mimes:pdf'];
+
+    protected bool $confirm = false;
 
     public function name(): string
     {

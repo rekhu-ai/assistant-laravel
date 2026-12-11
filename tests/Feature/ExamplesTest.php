@@ -35,7 +35,7 @@ final class ExamplesTest extends TestCase
         }
         $this->assertSame(['list_orders', 'show_order', 'change_address', 'cancel_order', 'track_parcel'], array_keys($tools));
         $this->assertTrue($tools['track_parcel']->guests);
-        $this->assertTrue($tools['change_address']->confirm);
+        $this->assertNull($tools['change_address']->confirm);
     }
 
     public function test_the_example_config_has_only_known_options(): void

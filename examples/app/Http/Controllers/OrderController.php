@@ -54,12 +54,12 @@ class OrderController extends Controller
     }
 
     // A change. The input comes from the form request's rules; its authorize() is checked first. Say when it applies,
-    // so the assistant does not try it on an order that has shipped.
+    // so the assistant does not try it on an order that has shipped. The route is not a GET, so the user sees the new
+    // address and clicks Confirm before anything changes.
     #[Tool(
         'Change the delivery address of an order that has not shipped yet. Ask the user for the full new address first; never guess parts of it.',
         name: 'change_address',
         label: ['en' => 'Changing the delivery address', 'nl' => 'Ik wijzig het afleveradres', 'ar' => 'أغيّر عنوان التوصيل'],
-        confirm: true,     // the user sees the new address and clicks Confirm before anything changes
     )]
     public function address(ChangeAddressRequest $request, Order $order)
     {

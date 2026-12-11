@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Rekhu\Assistant\Catalogue\ActionsFile;
 use Rekhu\Assistant\Catalogue\Outline;
+use Rekhu\Assistant\Catalogue\Routes;
 use Rekhu\Assistant\RekhuAssistant;
 use Throwable;
 
@@ -71,7 +72,10 @@ class ScanCommand extends Command
         }
 
         // gone means the route itself is gone: a route that has #[Tool] by now is still there (check reports the double)
-        $present = array_map(fn ($route) => ActionsFile::key($route), Route::getRoutes()->getRoutes());
+        $present = [];
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            $present[ActionsFile::key($route)] = Routes::verb($route);
+        }
         $merged = ActionsFile::merge($current, $proposal, $present);
         $on = count(array_filter($merged['added'], fn ($k) => ($merged['entries'][$k]['proposed'] ?? null) === 'on'));
         $this->newLine();

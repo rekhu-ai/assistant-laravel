@@ -22,7 +22,8 @@ use Throwable;
 /**
  * php artisan rekhu:assistant:check --user=12 --locale=ar: what makes the assistant answer badly, found before users
  * do. Every action's description and inputs, records looked up by another key than their id, and with --user each
- * reading action run as that user: refused, too long to read whole, or a list without paging.
+ * reading action run as that user: refused, too long to read whole, or a list without paging. Each action is listed
+ * with how it runs: it reads, the user confirms first, or it changes something at once.
  */
 class CheckCommand extends Command
 {
@@ -52,12 +53,13 @@ class CheckCommand extends Command
 
         foreach ($actions as $name => $action) {
             $found = [...$this->setup($action), ...($run ? $this->result($action, $user) : [])];
+            $runs = '  <fg=gray>'.($action['confirm'] ? 'confirms' : ($action['verb'] === 'GET' ? 'reads' : 'changes at once')).'</>';
             if (! $found) {
-                $this->line("  <fg=green>✓</> $name");
+                $this->line("  <fg=green>✓</> $name$runs");
 
                 continue;
             }
-            $this->line("  <fg=yellow>!</> <options=bold>$name</>");
+            $this->line("  <fg=yellow>!</> <options=bold>$name</>$runs");
             foreach ($found as [$level, $text]) {
                 $level === 'problem' ? $this->problems++ : $this->hints++;
                 $this->line('      '.($level === 'problem' ? '<fg=red>problem</>' : '<fg=yellow>hint</>   ').' '.$text);

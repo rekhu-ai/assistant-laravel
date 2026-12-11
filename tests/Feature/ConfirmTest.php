@@ -1,0 +1,284 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Rekhu\Assistant\Tests\Feature;
+
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Http;
+use Rekhu\Assistant\Attributes\Tool as ToolAttribute;
+use Rekhu\Assistant\Catalogue\Actions;
+use Rekhu\Assistant\RekhuAssistant;
+use Rekhu\Assistant\Tests\TestCase;
+use Rekhu\Assistant\Tool;
+
+final class ConfirmTest extends TestCase
+{
+    private array $queue = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        ConfirmedController::$ran = [];
+        RekhuAssistant::tools([BookTable::class, FreeTables::class, MarkSeen::class]);
+        Http::fake(['rekhu.test/*' => fn () => Http::response(array_shift($this->queue) ?? '', 200, ['Content-Type' => 'text/event-stream'])]);
+    }
+
+    protected function defineRoutes($router): void
+    {
+        $router->get('/api/notes', [ConfirmedController::class, 'index'])->name('notes.index');
+        $router->post('/api/notes', [ConfirmedController::class, 'store'])->name('notes.store');
+        $router->put('/api/notes/{note}', [ConfirmedController::class, 'update'])->name('notes.update');
+        $router->post('/api/notes/{note}/pin', [ConfirmedController::class, 'pin'])->name('notes.pin');
+        $router->delete('/api/notes/{note}', [ConfirmedController::class, 'destroy'])->name('notes.destroy');
+        $router->get('/api/notes/export', [ConfirmedController::class, 'export'])->name('notes.export');
+    }
+
+    public function test_every_action_that_changes_something_confirms_unless_it_says_false(): void
+    {
+        $confirm = array_map(fn ($a) => $a['confirm'], Actions::for($this->user()));
+
+        $this->assertSame([
+            'list_notes' => false,
+            'add_note' => true,
+            'change_note' => true,
+            'pin_note' => false,
+            'remove_note' => true,
+            'export_notes' => true,
+            'book_table' => true,
+            'free_tables' => false,
+            'mark_seen' => false,
+        ], $confirm);
+    }
+
+    public function test_a_tool_class_is_a_read_only_when_it_says_so(): void
+    {
+        $actions = Actions::for($this->user());
+
+        $this->assertSame('GET', $actions['free_tables']['verb']);
+        $this->assertSame('POST', $actions['book_table']['verb']);
+        $this->assertSame('POST', $actions['mark_seen']['verb']);
+    }
+
+    public function test_a_changing_route_runs_only_after_the_user_confirms(): void
+    {
+        $events = $this->ask('add_note', ['text' => 'Call the printer']);
+        $card = collect($events)->firstWhere('kind', 'confirm');
+
+        $this->assertSame([], ConfirmedController::$ran);
+        $this->assertSame(['text' => 'Call the printer'], $card['input']);
+        $this->assertFalse($card['danger']);
+        $this->assertNull(collect($events)->firstWhere('kind', 'done'));
+        Http::assertSent(fn ($r) => str_contains(json_encode($r['messages'] ?? []), 'needs_confirmation'));
+
+        $done = $this->confirm($events, $card['id']);
+        $this->assertSame(['store Call the printer'], ConfirmedController::$ran);
+        $this->assertSame('Adding the note', collect($done)->firstWhere('kind', 'done')['title']);
+        Http::assertSent(fn ($r) => str_contains(json_encode($r['messages'] ?? []), 'I confirmed') && str_contains(json_encode($r['messages'] ?? []), 'It ran.'));
+    }
+
+    public function test_confirm_false_runs_a_changing_route_at_once(): void
+    {
+        $events = $this->ask('pin_note', ['note' => '4']);
+
+        $this->assertSame(['pin 4'], ConfirmedController::$ran);
+        $this->assertNull(collect($events)->firstWhere('kind', 'confirm'));
+        $this->assertNotNull(collect($events)->firstWhere('kind', 'done'));
+    }
+
+    public function test_a_read_runs_at_once_without_a_card(): void
+    {
+        $events = $this->ask('list_notes', []);
+
+        $this->assertSame(['index'], ConfirmedController::$ran);
+        $this->assertSame([], array_values(array_filter($events, fn ($e) => ($e['type'] ?? null) === 'card')));
+    }
+
+    public function test_a_delete_still_confirms_and_its_card_is_marked_as_danger(): void
+    {
+        $events = $this->ask('remove_note', ['note' => '9']);
+        $card = collect($events)->firstWhere('kind', 'confirm');
+
+        $this->assertSame([], ConfirmedController::$ran);
+        $this->assertTrue($card['danger']);
+
+        $this->confirm($events, $card['id']);
+        $this->assertSame(['destroy 9'], ConfirmedController::$ran);
+    }
+
+    public function test_a_tool_class_that_changes_something_runs_after_the_user_confirms(): void
+    {
+        $events = $this->ask('book_table', ['seats' => 4]);
+        $card = collect($events)->firstWhere('kind', 'confirm');
+
+        $this->assertSame([], ConfirmedController::$ran);
+        $this->assertSame('Booking a table', $card['title']);
+        $this->assertSame(['seats' => 4], $card['input']);
+
+        $done = collect($this->confirm($events, $card['id']))->firstWhere('kind', 'done');
+        $this->assertSame(['book 4 for 7'], ConfirmedController::$ran);
+        $this->assertSame('Booking a table', $done['title']);
+        $this->assertSame('Table for 4 booked.', $done['message']);
+    }
+
+    public function test_a_tool_class_runs_at_once_when_it_reads_or_says_confirm_false(): void
+    {
+        $read = $this->ask('free_tables', []);
+        $this->assertSame(['free'], ConfirmedController::$ran);
+        $this->assertSame([], array_values(array_filter($read, fn ($e) => ($e['type'] ?? null) === 'card')));
+
+        $changed = $this->ask('mark_seen', []);
+        $this->assertSame(['free', 'seen'], ConfirmedController::$ran);
+        $this->assertNull(collect($changed)->firstWhere('kind', 'confirm'));
+        $this->assertNotNull(collect($changed)->firstWhere('kind', 'done'));
+    }
+
+    public function test_check_and_status_say_how_each_action_runs(): void
+    {
+        $this->artisan('rekhu:assistant:check', ['--no-run' => true])
+            ->expectsOutputToContain('add_note  confirms')
+            ->expectsOutputToContain('list_notes  reads')
+            ->expectsOutputToContain('pin_note  changes at once')
+            ->expectsOutputToContain('book_table  confirms')
+            ->expectsOutputToContain('free_tables  reads');
+    }
+
+    /** One question the model answers by calling this action; the events of the answer. */
+    private function ask(string $tool, array $input): array
+    {
+        $this->queue[] = $this->streamed([['type' => 'tool_use', 'id' => 'tu_'.count(ConfirmedController::$ran), 'name' => $tool, 'input' => $input]], 'tool_use');
+        $this->queue[] = $this->streamed([['type' => 'text', 'text' => 'Here you go.']], 'end_turn');
+
+        return $this->events($this->actingAs($this->user())->withHeaders($this->headers())->post('/rekhu/assistant/chat', ['message' => 'Please do it'])->streamedContent());
+    }
+
+    /** The user's click on the confirm card of an answer; the events of what follows. */
+    private function confirm(array $events, string $id): array
+    {
+        $this->queue[] = $this->streamed([['type' => 'text', 'text' => 'Done.']], 'end_turn');
+
+        return $this->events($this->actingAs($this->user())->withHeaders($this->headers())
+            ->post('/rekhu/assistant/chat', ['confirm' => $id, 'conversation' => collect($events)->firstWhere('type', 'start')['conversation']])->streamedContent());
+    }
+
+    /** A streamed model answer with these content blocks. */
+    private function streamed(array $blocks, string $stop): string
+    {
+        $events = [['type' => 'message_start', 'message' => ['content' => []]]];
+        foreach ($blocks as $i => $block) {
+            if ($block['type'] === 'text') {
+                $events[] = ['type' => 'content_block_start', 'index' => $i, 'content_block' => ['type' => 'text', 'text' => '']];
+                $events[] = ['type' => 'content_block_delta', 'index' => $i, 'delta' => ['type' => 'text_delta', 'text' => $block['text']]];
+            } else {
+                $events[] = ['type' => 'content_block_start', 'index' => $i, 'content_block' => ['type' => 'tool_use', 'id' => $block['id'], 'name' => $block['name'], 'input' => []]];
+                $events[] = ['type' => 'content_block_delta', 'index' => $i, 'delta' => ['type' => 'input_json_delta', 'partial_json' => json_encode((object) $block['input'])]];
+            }
+            $events[] = ['type' => 'content_block_stop', 'index' => $i];
+        }
+        $events[] = ['type' => 'message_delta', 'delta' => ['stop_reason' => $stop]];
+        $events[] = ['type' => 'message_stop'];
+
+        return implode('', array_map(fn ($e) => 'event: '.$e['type']."\ndata: ".json_encode($e)."\n\n", $events));
+    }
+}
+
+class ConfirmedController extends Controller
+{
+    /** @var list<string> what ran, in order */
+    public static array $ran = [];
+
+    #[ToolAttribute('Lists the notes of the user, newest first, with their text', name: 'list_notes')]
+    public function index()
+    {
+        self::$ran[] = 'index';
+
+        return response()->json(['data' => []]);
+    }
+
+    #[ToolAttribute('Adds a note for the user with the given text', name: 'add_note', rules: ['text' => 'required|string'], label: 'Adding the note', inputs: ['text' => 'The words of the note'])]
+    public function store(Request $request)
+    {
+        self::$ran[] = 'store '.$request->input('text');
+
+        return response()->json(['id' => 1]);
+    }
+
+    #[ToolAttribute('Changes the text of one note of the user', name: 'change_note', rules: ['text' => 'required|string'], inputs: ['text' => 'The new words'])]
+    public function update(Request $request, string $note)
+    {
+        self::$ran[] = 'update '.$note;
+
+        return response()->json(['id' => $note]);
+    }
+
+    #[ToolAttribute('Pins one note of the user to the top of the list', name: 'pin_note', confirm: false)]
+    public function pin(string $note)
+    {
+        self::$ran[] = 'pin '.$note;
+
+        return response()->json(['pinned' => $note]);
+    }
+
+    #[ToolAttribute('Removes one note of the user for good', name: 'remove_note')]
+    public function destroy(string $note)
+    {
+        self::$ran[] = 'destroy '.$note;
+
+        return response()->json(['removed' => $note]);
+    }
+
+    #[ToolAttribute('Sends all notes of the user to their email address', name: 'export_notes', confirm: true)]
+    public function export()
+    {
+        self::$ran[] = 'export';
+
+        return response()->json(['sent' => true]);
+    }
+}
+
+class BookTable extends Tool
+{
+    protected string $description = 'Books a table for the user for a number of seats';
+
+    protected array $rules = ['seats' => 'required|integer'];
+
+    protected array $inputs = ['seats' => 'How many people'];
+
+    protected string|array|null $label = 'Booking a table';
+
+    public function handle(Request $request): array
+    {
+        ConfirmedController::$ran[] = 'book '.$request->integer('seats').' for '.$request->user()->getAuthIdentifier();
+
+        return ['message' => 'Table for '.$request->integer('seats').' booked.'];
+    }
+}
+
+class FreeTables extends Tool
+{
+    protected string $description = 'The tables that are free tonight, with their seats';
+
+    protected bool $readonly = true;
+
+    public function handle(): array
+    {
+        ConfirmedController::$ran[] = 'free';
+
+        return ['tables' => []];
+    }
+}
+
+class MarkSeen extends Tool
+{
+    protected string $description = 'Marks the notifications of the user as seen';
+
+    protected bool $confirm = false;
+
+    public function handle(): array
+    {
+        ConfirmedController::$ran[] = 'seen';
+
+        return ['seen' => true];
+    }
+}

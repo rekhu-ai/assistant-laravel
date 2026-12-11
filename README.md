@@ -30,7 +30,7 @@
 | Feature | What it means |
 |---|---|
 | **Actions from your own routes** | Put `#[Tool]` on a controller method. The form request's rules become the input; your controller does the work. |
-| **Safe by construction** | The assistant can only do what the user may do in your app. Destructive actions wait for a real click. |
+| **Safe by construction** | The assistant can only do what the user may do in your app. Actions that change something wait for a real click. |
 | **Pages and help** | It sends users to the right page and answers from your own markdown help, in their language. |
 | **Any front end** | Blade, Livewire, Inertia (Vue or React), or an API with Nuxt, Next or a mobile app. |
 | **A public chat** | Optionally for visitors who are not signed in, with caps per visitor, per IP address and per day. |
@@ -328,17 +328,20 @@ use Rekhu\Assistant\Attributes\Tool;
 public function index(Request $request) { … }        // GET: a read action; return JSON when $request->expectsJson()
 
 #[Tool('Change the delivery address of an order that has not shipped yet', rules: ['address' => 'required|string|max:200'])]
-public function address(Request $request, Order $order) { … }   // validates inline, so the rules are given here
+public function address(Request $request, Order $order) { … }   // PUT: it changes something, so the user confirms with a click first
 
 #[Tool('Cancel an order that has not shipped yet')]
-public function cancel(Order $order) { … }           // DELETE: the user confirms with a click first
+public function cancel(Order $order) { … }           // DELETE: confirmed too, with a red button
+
+#[Tool('Mark a notification of the user as read', confirm: false)]
+public function markRead(Notification $notification) { … }      // POST, but small enough to run at once
 ```
 
 | Argument | Required | Meaning |
 |---|---|---|
 | `description` | yes | What the action does, written for the assistant: what it returns, what its input means, when to use it. Never shown to users. |
 | `name` | no | The tool's name. Defaults to the route name. |
-| `confirm` | no | `true` asks the user to click **Confirm** first. Every `DELETE` route does this by default. |
+| `confirm` | no | Whether the user clicks **Confirm** first. Without it, every route that changes something does (any verb but `GET`), and a `GET` runs at once. `false` lets a changing action run at once; `true` asks on a `GET` too. |
 | `rules` | no | The input, when the method validates inline instead of through a form request. |
 | `guests` | no | `true` also offers the action in the [public chat](#a-public-chat-for-visitors). |
 | `label` | no | What the user reads while it runs and on its confirm and result cards: short, in their words, a text or one per language. Without it: "Working on it…" in their language. |
@@ -359,7 +362,6 @@ return [
     'orders.cancel' => [
         'on' => true,
         'description' => 'Cancels an order that has not shipped yet',
-        'confirm' => true,
         'label' => ['en' => 'Cancelling the order', 'nl' => 'Bestelling annuleren', 'ar' => 'إلغاء الطلب'],
     ],
     'admin.users.destroy' => [
@@ -375,7 +377,7 @@ return [
 | **The file is yours** | A new scan only sends routes the file does not have yet. They come in **off**, marked `'state' => 'new'` (and `'proposed' => 'on'` when Rekhu would offer them). It never changes an entry that is there, and marks entries whose route is gone with `'state' => 'gone'` instead of removing them. |
 | **Off stays off** | To keep an action out for good, leave it in the file with `'on' => false`. A removed entry comes back at the next scan as new, and off. |
 | **The code wins** | A route with `#[Tool]`, or in the config's `actions.include`, is never put in the file. If one is in both, the code is used and `rekhu:assistant:check` reports the double. |
-| **It grants nothing** | The file only says what the assistant may offer. Every action still runs as the signed-in user through your middleware, policies and validation, and a `DELETE` route always needs the user's click unless you set `'confirm' => false` (which `check` reports). |
+| **It grants nothing** | The file only says what the assistant may offer. Every action still runs as the signed-in user through your middleware, policies and validation, and every route that changes something (any verb but `GET`) needs the user's click. The scan writes no `confirm` line for these; `'confirm' => false` is yours to add where an action may run at once (on a `DELETE`, `check` reports it). |
 | **Kept in Rekhu** | The file each scan wrote is kept in your Rekhu account per environment and shown on the Assistant tab. `php artisan rekhu:assistant:scan --restore` writes the last one back. Without the file, the assistant offers only the actions in your code: less, never more. |
 | **Knowledge lives in the account** | The scan drafts the project's knowledge (what the app is, the words of its trade, its rules) on the Assistant tab, for you to approve, add to what is there, or discard. Nothing is written over your knowledge without you. |
 
@@ -440,6 +442,8 @@ class OverdueInvoices extends Tool
 
     protected string|array|null $label = ['en' => 'Checking overdue invoices', 'nl' => 'Ik zoek openstaande facturen'];
 
+    protected bool $readonly = true;     // it only reads: no confirmation, no result card
+
     public function authorize(?Authenticatable $user): bool
     {
         return $user?->can('view-invoices') ?? false;
@@ -456,11 +460,11 @@ class OverdueInvoices extends Tool
 }
 ```
 
-Every class in `app/Assistant/Tools` is offered by itself, to the users its `authorize()` allows; `RekhuAssistant::tools([...])` adds classes kept elsewhere. `handle()` gets the input as the request, validated against `$rules` first, with `$request->user()` as the user, and anything else it asks for from the container. It returns an array, a model or collection, a JSON resource, or a download. A tool that changes something sets `protected bool $confirm = true;` so the user clicks **Confirm** first. `$name` (the class name in snake case), `$fields` and `$guests` work as on the attribute.
+Every class in `app/Assistant/Tools` is offered by itself, to the users its `authorize()` allows; `RekhuAssistant::tools([...])` adds classes kept elsewhere. `handle()` gets the input as the request, validated against `$rules` first, with `$request->user()` as the user, and anything else it asks for from the container. It returns an array, a model or collection, a JSON resource, or a download. A tool that only reads says `protected bool $readonly = true;` and runs at once. Every other tool changes something, so the user clicks **Confirm** first and gets a result card; `protected bool $confirm = false;` lets it run at once. `$name` (the class name in snake case), `$fields` and `$guests` work as on the attribute.
 
 Use the attribute for what the user can already do in your app, so the chat goes through the same route, middleware and policies. Use a Tool class for what only the assistant needs.
 
-**Confirmations.** When an action needs confirming, nothing runs until the user clicks **Confirm** on the card. The action and its exact input are kept on the server; a typed "yes", or anything the model writes, cannot run it.
+**Confirmations.** An action that changes something asks the user to confirm, unless it says `confirm: false`: a route with any verb but `GET`, and a Tool class without `$readonly = true`. A read never asks. Nothing runs until the user clicks **Confirm** on the card. The action and its exact input are kept on the server; a typed "yes", or anything the model writes, cannot run it.
 
 ### Actions from the config
 
@@ -470,7 +474,8 @@ Routes whose controller you do not want to touch (a vendor package's, generated 
 'actions' => [
     'include' => [
         'invoices.download' => 'Download an invoice as PDF',
-        'POST api/orders/{order}/cancel' => ['description' => 'Cancel an order that has not shipped', 'confirm' => true],
+        'POST api/orders/{order}/cancel' => 'Cancel an order that has not shipped',            // a POST: confirmed first
+        'POST api/notifications/read' => ['description' => 'Mark all notifications of the user as read', 'confirm' => false],
     ],
     'exclude' => ['admin.*', '*.destroy', 'api/internal/*'],
 ],
@@ -522,7 +527,7 @@ How well the assistant works depends mostly on how you describe your actions. Th
 
 **Read first, then change.** Give the assistant a way to find a record (a list with `search`) before every action that changes one; it then shows the user what it found and asks the right question.
 
-**Changes are confirmed.** Every `DELETE` route asks the user to click **Confirm**; give `confirm: true` to any other action that changes something the user should see first (an address, a payment, a booking). The confirm card shows the exact input, and nothing runs until the click.
+**Changes are confirmed.** Every action that changes something asks the user to click **Confirm**: a route with any verb but `GET`, a Tool class without `$readonly = true`. Give `confirm: false` only to a change small enough to run at once (marking something as read), and mark every Tool class that only reads as `$readonly`. The confirm card shows the exact input, and nothing runs until the click.
 
 **Say when it does not apply.** "of an order that has not shipped yet" keeps the assistant from trying; your form request's `authorize()` and rules still refuse it if it does.
 
@@ -863,6 +868,8 @@ class QuoteMarketplace extends Tool
 {
     protected string $description = 'Quotes a product with every supplier and gives the cheapest';
 
+    protected bool $readonly = true;
+
     public function handle(Request $request): array
     {
         $this->step('Comparing 120 offers…');                                       // the user sees how far it is
@@ -1049,7 +1056,7 @@ The chat routes always answer errors as JSON, also those of your own middleware:
 | `php artisan rekhu:assistant` | Shows your credit, lists the actions, pages and help topics, says whether reports are on, and tests the connection to Rekhu. |
 | `php artisan rekhu:assistant --user=12` | The same, as one user: only what that user may use. |
 | `php artisan rekhu:assistant:try list_orders --user=12 --locale=ar --input='{"status":"open"}'` | Runs one action as that user and language, exactly as the chat does, and shows what the assistant reads of the result. |
-| `php artisan rekhu:assistant:check --user=12 --locale=ar` | Finds what makes the assistant answer badly: unclear actions, results it cannot read whole, lists without paging, records looked up by another key; and in the actions file, entries without a route, actions defined in the code too, deleting without a click, and new entries waiting for you. Fails with problems, so it can run in CI. |
+| `php artisan rekhu:assistant:check --user=12 --locale=ar` | Lists every action with how it runs (`reads`, `confirms`, `changes at once`) and finds what makes the assistant answer badly: unclear actions, results it cannot read whole, lists without paging, records looked up by another key; and in the actions file, entries without a route, actions defined in the code too, deleting without a click, and new entries waiting for you. Fails with problems, so it can run in CI. |
 | `php artisan make:assistant-tool OverdueInvoices` | Makes a [Tool class](#tool-classes) in `app/Assistant/Tools`. |
 | `php artisan rekhu:assistant:scan` | Rekhu reads the routes (never records) and proposes actions in [`assistant/actions.php`](#the-actions-file): new ones off, yours kept. `--only`, `--no-code`, `--no-knowledge`, `--dry-run`, `--restore` (with `--force`). |
 | `php artisan rekhu:assistant:test --user=12` | Asks the questions in `assistant/questions.php` as that user and checks each used the expected action. Fails when one does not, so it can run in CI. |

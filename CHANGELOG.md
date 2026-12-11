@@ -2,6 +2,19 @@
 
 All notable changes to `rekhu/assistant-laravel`. Versions follow [semantic versioning](https://semver.org).
 
+## 0.15.0 · 10 December 2026
+
+- **Changes are confirmed by default.** An action that changes something now asks the user to click **Confirm** before it runs, unless you say otherwise. Until now only `DELETE` routes and actions with `confirm: true` did.
+  - **Routes** (`#[Tool]`, the config's `actions.include`, `assistant/actions.php`): every verb but `GET` confirms. A `GET` runs at once, as before.
+  - **Tool classes**: every class confirms and gets a result card, unless it says it only reads with the new `protected bool $readonly = true;`. A reading tool then runs at once without a card, as before.
+- **What you see after updating.** Your `POST`, `PUT` and `PATCH` actions that had no `confirm` now show a confirm card first, and so does every Tool class in `app/Assistant/Tools` until you mark the reading ones.
+  - To keep a route action without confirmation, add one line: `confirm: false` on its `#[Tool]`, or `'confirm' => false` on its entry in the config or in `assistant/actions.php`.
+  - A Tool class that only reads: add `protected bool $readonly = true;`. A Tool class that changes something and should still run at once: add `protected bool $confirm = false;`.
+  - An explicit `confirm` always wins, so `confirm: true` you already wrote keeps working and can stay or go.
+- **The scan follows the default.** `php artisan rekhu:assistant:scan` writes no `confirm` line where the route already decides it, and never writes `'confirm' => false`: that is yours to add. Entries already in your file are not changed.
+- **Check and make.** `php artisan rekhu:assistant:check` lists every action with how it runs: `reads`, `confirms` or `changes at once`. `php artisan make:assistant-tool` writes a tool with `$readonly = true` to remove when it changes something.
+- Same as `@rekhu/assistant-node` 0.9.0.
+
 ## 0.14.2 · 10 December 2026
 
 - **Print guidance only with Seshat.** How to speak about a print file (size at its resolution, page size and bleed, colour mode) left the instructions of every app: it is there only when the app installed the Seshat knower (`php artisan rekhu:core --install=seshat`). Apps that have nothing to do with print no longer get it.

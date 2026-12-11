@@ -9,6 +9,7 @@ use Rekhu\Assistant\Attributes\Tool;
 /**
  * assistant/actions.php: the actions the scan proposed, as the developer decided them. One entry per route, by its name
  * or "VERB uri": on or off, the description, confirm, inputs, fields, label. Only entries that are on are offered.
+ * An entry without "confirm" follows its route: every verb but GET is confirmed by the user first.
  *
  * The file is the developer's: a new scan adds routes it has not seen as "new" and off, marks routes that are gone,
  * and never changes an entry that is already there. A route with #[Tool] in its controller, or in the config's
@@ -85,10 +86,12 @@ class ActionsFile
     /**
      * The file after a scan: what the developer wrote stays as it is; a route seen for the first time comes in off,
      * marked "new", with the proposal; an entry whose route is gone is marked "gone" (never removed: it may come back).
+     * A new entry gets no "confirm" where its route already decides it: only a GET that should ask says true, and
+     * false is the developer's to write.
      *
      * @param  array<string, array>  $current  the file as it is
      * @param  array<string, array>  $proposal  Rekhu's proposal for the routes it was shown
-     * @param  list<string>  $routes  every route key the app has now (that may be in the file)
+     * @param  array<string, string>  $routes  every route key the app has now (that may be in the file) => its verb
      * @return array{entries: array<string, array>, added: list<string>, gone: list<string>, kept: int}
      */
     public static function merge(array $current, array $proposal, array $routes): array
@@ -105,6 +108,9 @@ class ActionsFile
                     $entry[$f] = $p[$f];
                 }
             }
+            if (($entry['confirm'] ?? null) !== true || ($routes[$key] ?? null) !== 'GET') {
+                unset($entry['confirm']);
+            }
             // what Rekhu would switch on is said in the entry, so the developer sees it at a glance
             if (($p['on'] ?? false) === true) {
                 $entry['proposed'] = 'on';
@@ -113,12 +119,11 @@ class ActionsFile
             $added[] = $key;
         }
         $gone = [];
-        $present = array_flip($routes);
         foreach ($entries as $key => $entry) {
-            if (! isset($present[$key]) && ($entry['state'] ?? null) !== 'gone') {
+            if (! isset($routes[$key]) && ($entry['state'] ?? null) !== 'gone') {
                 $entries[$key]['state'] = 'gone';
                 $gone[] = $key;
-            } elseif (isset($present[$key]) && ($entry['state'] ?? null) === 'gone') {
+            } elseif (isset($routes[$key]) && ($entry['state'] ?? null) === 'gone') {
                 unset($entries[$key]['state']);
             }
         }
@@ -135,7 +140,8 @@ class ActionsFile
         $out .= "// Written by php artisan rekhu:assistant:scan and yours from then on: switch an action on or off, change its\n";
         $out .= "// description, inputs, fields or label. A new scan adds routes it has not seen (off, state \"new\") and marks\n";
         $out .= "// routes that are gone (state \"gone\"); it never changes an entry that is already here. Every action still runs\n";
-        $out .= "// as the signed-in user, through the route's own middleware, policies and validation.\n\n";
+        $out .= "// as the signed-in user, through the route's own middleware, policies and validation. An action that changes\n";
+        $out .= "// something (every route but a GET) asks the user to confirm first; 'confirm' => false lets one run at once.\n\n";
         $out .= "return [\n";
         foreach ($entries as $key => $entry) {
             $out .= '    '.var_export($key, true)." => [\n";
