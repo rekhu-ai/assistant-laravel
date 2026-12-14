@@ -1,4 +1,4 @@
-/*! @rekhu/assistant-widget 0.8.2 · https://rekhu.com · generated from src/index.js, do not edit */
+/*! @rekhu/assistant-widget 0.9.0 · https://rekhu.com · generated from src/index.js, do not edit */
 (() => {
 /*
  * The Rekhu Assistant widget: a chat button and panel as <rekhu-assistant>, in its own shadow DOM so the app's CSS and
@@ -39,6 +39,8 @@ header button:hover { opacity: 1; background: rgba(255,255,255,.15); }
 .card { align-self: stretch; background: var(--rekhu-surface, #fff); border: 1px solid var(--rekhu-border, #e5e7eb); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .card .title { font-weight: 600; }
 .card .detail { font-size: 12px; color: #4b5563; }
+.card .said { font-size: 14px; color: inherit; margin: 6px 0 2px; }
+.card .said p { margin: 0 0 4px; }
 .card.done { border-color: #a7f3d0; background: #ecfdf5; } .card.failed { border-color: #fecaca; background: #fef2f2; }
 .card .file { display: flex; align-items: center; gap: 6px; font-size: 13px; word-break: break-all; } .card .file-size { color: #6b7280; white-space: nowrap; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1175,7 +1177,7 @@ const build = () => class RekhuAssistantElement extends HTMLElement {
         if (event.kind === 'confirm') {
             // the server sends what the user reads, a label and a text per row; data that is not a text is never drawn
             const rows = Object.entries(event.input || {}).filter(([, v]) => v !== null && typeof v !== 'object').map(([k, v]) => `<dt>${escape(k)}</dt><dd>${escape(v)}</dd>`).join('');
-            const el = this.add('card', `<div class="title">${escape(event.title)}</div>${rows ? `<dl>${rows}</dl>` : ''}<div class="row"><button class="btn ${event.danger ? 'danger' : ''}" data-yes>${escape(this.t.confirm)}</button><button class="btn light" data-no>${escape(this.t.cancel)}</button></div>`);
+            const el = this.add('card', `<div class="title">${escape(event.title)}</div>${event.message ? `<div class="detail said">${markdown(String(event.message))}</div>` : ''}${rows ? `<dl>${rows}</dl>` : ''}<div class="row"><button class="btn ${event.danger ? 'danger' : ''}" data-yes>${escape(this.t.confirm)}</button><button class="btn light" data-no>${escape(this.t.cancel)}</button></div>`);
             const buttons = el.querySelectorAll('button');
             el.querySelector('[data-yes]').addEventListener('click', () => {
                 if (this.busy) return;

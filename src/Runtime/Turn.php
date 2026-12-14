@@ -214,6 +214,19 @@ class Turn
                 : 'It failed: '.json_encode(array_filter(['error' => $outcome['error'], 'errors' => $outcome['errors'] ?? null]), JSON_UNESCAPED_UNICODE)));
     }
 
+    /** The input every confirming action takes besides its own: the assistant's plain sentence for the confirm card. */
+    private const SAID = 'what_will_happen';
+
+    /** An action's input with the sentence the assistant writes for the user who confirms it. */
+    private static function withSaid(array $schema): array
+    {
+        $schema['type'] = 'object';
+        $schema['properties'] = (array) ($schema['properties'] ?? []) + [self::SAID => ['type' => 'string', 'description' => 'For the user, in their language: one or two plain sentences that say what this will do and for whom, with the names and words they know. Never ids, field names or codes. They read it on the confirm card.']];
+        $schema['required'] = array_values(array_unique([...(array) ($schema['required'] ?? []), self::SAID]));
+
+        return $schema;
+    }
+
     private function call(string $name, array $input): array
     {
         $this->used['actions'][] = $name;
@@ -238,13 +251,16 @@ class Turn
         if (! $action) {
             return ['ok' => false, 'error' => 'there is no such action for this user'];
         }
+        // what the assistant says the action will do is for the card, never for the action
+        $said = trim((string) ($input[self::SAID] ?? ''));
+        unset($input[self::SAID]);
         if ($action['confirm']) {
             $id = Conversation::confirmId($name, $input);
             $this->conversation->pending[$id] = ['tool' => $name, 'input' => $input];
-            $shown = Shown::rows($action, $input, $this->visitor === null ? $this->request->user() : null);
-            ($this->emit)(['type' => 'card', 'kind' => 'confirm', 'id' => $id, 'title' => $action['label'] ?? $action['description'], 'input' => (object) $shown, 'danger' => $action['verb'] === 'DELETE']);
+            $shown = Shown::rows($action, $input, $this->visitor === null ? $this->request->user() : null, $said !== '');
+            ($this->emit)(array_filter(['type' => 'card', 'kind' => 'confirm', 'id' => $id, 'title' => $action['label'] ?? $action['description'], 'message' => $said], fn ($v) => $v !== '') + ['input' => (object) $shown, 'danger' => $action['verb'] === 'DELETE']);
 
-            return ['ok' => true, 'result' => ['status' => 'needs_confirmation', 'note' => 'The user sees a confirm button for exactly this input. Nothing has happened yet.']];
+            return ['ok' => true, 'result' => ['status' => 'needs_confirmation', 'note' => 'The user sees a confirm card with your description and a button. Nothing has happened yet. Do not describe the action again: at most one short line that they can confirm.']];
         }
         ($this->emit)(['type' => 'step', 'label' => $action['label'] ?? __('rekhu-assistant::messages.working')]);
         $outcome = $this->usageOf($name, Dispatcher::run($action, $input, $this->request, $this->conversation, $this->emit));
@@ -330,7 +346,7 @@ class Turn
 
     private function tools(): array
     {
-        $tools = array_values(array_map(fn ($a) => ['name' => $a['name'], 'description' => $a['description'].($a['confirm'] ? ' (The user confirms before it runs.)' : ''), 'input_schema' => $a['schema']], $this->actions));
+        $tools = array_values(array_map(fn ($a) => ['name' => $a['name'], 'description' => $a['description'].($a['confirm'] ? ' (The user confirms before it runs.)' : ''), 'input_schema' => $a['confirm'] ? self::withSaid($a['schema']) : $a['schema']], $this->actions));
         if ($this->pages) {
             $tools[] = ['name' => 'open_page', 'description' => 'Gives the user a button that opens a page of the application. "page" is a name from the page list; "parameters" fills the {placeholders} in its address.', 'input_schema' => [
                 'type' => 'object',

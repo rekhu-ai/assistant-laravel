@@ -12,12 +12,19 @@ use Illuminate\Support\Str;
  */
 class Shown
 {
-    /** The card's rows, label => text, for this action and the input it will run with. */
-    public static function rows(array $action, array $input, ?Authenticatable $user): array
+    /**
+     * The card's rows, label => text, for this action and the input it will run with: the action's own summary, else
+     * nothing when the assistant described the action on the card, else the input's fields.
+     */
+    public static function rows(array $action, array $input, ?Authenticatable $user, bool $described = false): array
     {
         $summary = self::summary($action, $input, $user);
         if ($summary !== null) {
             return self::texts($summary);
+        }
+        // the assistant's own sentence is on the card: the fields under it would say the same again, less well
+        if ($described) {
+            return [];
         }
         // the record in the address is named by the answer, not by its id
         $fields = isset($action['route']) ? array_diff_key($input, array_flip($action['route']->parameterNames())) : $input;

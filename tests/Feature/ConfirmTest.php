@@ -171,6 +171,32 @@ final class ConfirmTest extends TestCase
         $this->assertSame(['Booking' => 'Dinner for Sara Ali', 'Seats' => 6], $card['input']);
     }
 
+    public function test_the_assistant_says_on_the_confirm_card_what_will_happen_and_the_action_never_gets_that_sentence(): void
+    {
+        $events = $this->ask('add_note', ['text' => 'Call the printer', 'what_will_happen' => 'I will add the note **Call the printer** for you.']);
+        $card = collect($events)->firstWhere('kind', 'confirm');
+
+        $this->assertSame('I will add the note **Call the printer** for you.', $card['message']);
+        $this->assertSame([], $card['input']);
+        Http::assertSent(function ($r) {
+            $tools = collect(json_decode(json_encode($r['tools'] ?? []), true))->keyBy('name');
+
+            return in_array('what_will_happen', $tools['add_note']['input_schema']['required'] ?? [], true) && ! isset($tools['list_notes']['input_schema']['properties']['what_will_happen']);
+        });
+
+        $this->confirm($events, $card['id']);
+        $this->assertSame(['store Call the printer'], ConfirmedController::$ran);
+    }
+
+    public function test_rows_the_action_writes_itself_stay_under_the_sentence(): void
+    {
+        $events = $this->ask('send_note', ['note' => '9', 'reader_id' => 12, 'what_will_happen' => 'I will send the note to the reader.']);
+        $card = collect($events)->firstWhere('kind', 'confirm');
+
+        $this->assertSame('I will send the note to the reader.', $card['message']);
+        $this->assertSame(['Note' => 'Call the printer', 'To' => 'Reader 12 (asked by 7)'], $card['input']);
+    }
+
     public function test_check_refuses_record_ids_among_the_hidden_fields(): void
     {
         config(['rekhu-assistant.hidden' => ['cost_price', 'id', 'child_id']]);

@@ -2,6 +2,15 @@
 
 All notable changes to `rekhu/assistant-laravel`. Versions follow [semantic versioning](https://semver.org).
 
+## 0.17.0 · 14 December 2026
+
+- **The confirm card says it once, in plain words.** The assistant now writes what an action will do and for whom, with names and in the user's language, and that sentence is shown on the confirm card above the buttons. Until now the card listed the action's fields and the assistant explained the same again in a message under it.
+  - The card no longer lists the action's fields next to that sentence. Rows you write yourself with `summary` still show under it.
+  - The assistant no longer repeats the description under the card: at most one short line that the user can confirm.
+  - Nothing to change in your actions. The sentence travels as an extra input of confirming actions (`what_will_happen`) that the package takes out before your action runs; your validation and your controller never see it.
+- Front ends of your own: the confirm card has a `message` (markdown) to show above the buttons; `input` is empty unless you wrote rows. PROTOCOL.md says so. The widget it serves is `@rekhu/assistant-widget` 0.9.0.
+- Same as `@rekhu/assistant-node` 0.11.0.
+
 ## 0.16.1 · 14 December 2026
 
 - **Codes read as words on the confirm card.** A value such as `left_knee_front` is shown as "left knee front". Give it your own name with Laravel's value lines, per language: `'values' => ['injured_part' => ['left_knee_front' => 'Left knee, front']]` in `lang/xx/validation.php`.
