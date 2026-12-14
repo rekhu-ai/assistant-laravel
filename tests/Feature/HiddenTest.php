@@ -20,7 +20,7 @@ final class HiddenTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        RekhuAssistant::tools([CheapestProduct::class]);
+        RekhuAssistant::tools([CheapestProduct::class, ProductPair::class]);
     }
 
     protected function defineRoutes($router): void
@@ -35,6 +35,7 @@ final class HiddenTest extends TestCase
 
         $this->assertSame(['ok' => true, 'result' => ['data' => [['name' => 'Flyer', 'price' => 12, 'supplier' => ['name' => 'Paper Co', 'api_token' => 'abc']]]]], $this->outcome('list_products'));
         $this->assertSame(['ok' => true, 'result' => ['name' => 'Flyer', 'price' => 12, 'supplier' => ['name' => 'Paper Co', 'api_token' => 'abc']]], $this->outcome('cheapest_product'));
+        $this->assertSame(['ok' => true, 'result' => ['product' => ['name' => 'Flyer', 'price' => 12, 'supplier' => ['name' => 'Paper Co', 'api_token' => 'abc']], 'count' => 1]], $this->outcome('product_pair'));
         $this->assertFalse(RekhuAssistant::acting());
     }
 
@@ -78,6 +79,18 @@ class HiddenController extends Controller
     public function index()
     {
         return response()->json(['data' => [self::product()]]);
+    }
+}
+
+class ProductPair extends Tool
+{
+    protected string $description = 'A product inside a list of its own, with a count';
+
+    protected bool $readonly = true;
+
+    public function handle(): array
+    {
+        return ['product' => HiddenController::product(), 'count' => 1];
     }
 }
 

@@ -2,6 +2,19 @@
 
 All notable changes to `rekhu/assistant-laravel`. Versions follow [semantic versioning](https://semver.org).
 
+## 0.17.1 · 14 December 2026
+
+- **An action that removes something shows its real values.** Under the assistant's sentence, the confirm card of a `DELETE` action lists what it will run with, so the user sees the values themselves before something is gone. Other cards keep the sentence alone.
+- **Hidden fields stay hidden inside lists.** A Tool class that returns models inside an array (`['product' => $product]`) wrote them out after the hiding had ended, with their hidden columns. They are now written out while it holds.
+- **A failing `summary` no longer ends the answer.** It is reported and left out; the card shows what it shows without one.
+- **Codes read as words only for fields with a fixed list of values** (an `in:` rule or an enum). A name or a file name a person typed stays as typed. Your own names in `validation.values` apply as before.
+- **Ids:** `customerID` and `userUuid` count as record ids; `tax_id`, `vat_id`, `national_id`, `passport_id` and their like are shown, since a person types them.
+- The assistant's sentence is not written to the chat log or the developer view. A sentence that is no text is ignored, and the assistant is then asked to describe the action in its answer. An action with an input of its own named `what_will_happen` keeps it and gets no sentence.
+- A language line that is a list no longer breaks the card. A result that only happens to have `status: file` is treated as a result. `rekhu:assistant:check` also finds `userId` among the hidden fields.
+- `HidesFromAssistant` says in its own text what it covers: everything the action writes out while it runs. Keep index updates and cached copies out of the actions the assistant runs.
+- The example front end shows the card's sentence. The widget it serves is `@rekhu/assistant-widget` 0.9.1.
+- Same as `@rekhu/assistant-node` 0.11.1.
+
 ## 0.17.0 · 14 December 2026
 
 - **The confirm card says it once, in plain words.** The assistant now writes what an action will do and for whom, with names and in the user's language, and that sentence is shown on the confirm card above the buttons. Until now the card listed the action's fields and the assistant explained the same again in a message under it.

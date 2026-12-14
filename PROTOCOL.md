@@ -91,7 +91,7 @@ A `text` after a `step` or a `card` starts a new answer bubble. All the bubbles 
 | `kind` | Fields | Show |
 |---|---|---|
 | `page` | `label`, `url` | a button that opens `url` (with the app's router when it has one) |
-| `confirm` | `id`, `title`, `message?`, `input`, `danger` | the action and what it will do, a Confirm and a Cancel button. `message` is the assistant's own sentence for the user, in their language (markdown): show it above the buttons. `input` holds further rows written for the user, a label and a text (or a number) each, shown as they are; it is empty unless the app wrote rows of its own or there is no `message`. It never holds record ids or nested data; `danger` is a destructive action |
+| `confirm` | `id`, `title`, `message?`, `input`, `danger` | the action and what it will do, a Confirm and a Cancel button. `message` is the assistant's own sentence for the user, in their language (markdown): show it above the buttons. `input` holds further rows written for the user, a label and a text (or a number) each, shown as they are; it is empty unless the app wrote rows of its own, the action removes something (`danger`) or there is no `message`. Show `message` as words: a link in it is not for following. It never holds record ids or nested data; `danger` is a destructive action |
 | `done` | `title`, `message?`, `url?` | an action ran; the app's data changed |
 | `failed` | `title`, `message` | an action was refused or failed; `message` says why |
 | `file` | `title`, `name`, `url`, `size` | an action handed over a file: a download button with the file `name` and its `size` in bytes |

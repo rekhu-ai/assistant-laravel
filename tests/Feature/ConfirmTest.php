@@ -21,7 +21,7 @@ final class ConfirmTest extends TestCase
     {
         parent::setUp();
         ConfirmedController::$ran = [];
-        RekhuAssistant::tools([BookTable::class, FreeTables::class, MarkSeen::class, MoveTable::class]);
+        RekhuAssistant::tools([BookTable::class, FreeTables::class, MarkSeen::class, MoveTable::class, BreakTable::class]);
         Http::fake(['rekhu.test/*' => fn () => Http::response(array_shift($this->queue) ?? '', 200, ['Content-Type' => 'text/event-stream'])]);
     }
 
@@ -34,6 +34,8 @@ final class ConfirmTest extends TestCase
         $router->delete('/api/notes/{note}', [ConfirmedController::class, 'destroy'])->name('notes.destroy');
         $router->get('/api/notes/export', [ConfirmedController::class, 'export'])->name('notes.export');
         $router->post('/api/notes/share', [ConfirmedController::class, 'share'])->name('notes.share');
+        $router->delete('/api/notes', [ConfirmedController::class, 'clear'])->name('notes.clear');
+        $router->post('/api/notes/plan', [ConfirmedController::class, 'plan'])->name('notes.plan');
         $router->post('/api/notes/{note}/send', [ConfirmedController::class, 'send'])->name('notes.send');
     }
 
@@ -49,11 +51,14 @@ final class ConfirmTest extends TestCase
             'remove_note' => true,
             'export_notes' => true,
             'share_notes' => true,
+            'remove_notes' => true,
+            'plan_note' => true,
             'send_note' => true,
             'book_table' => true,
             'free_tables' => false,
             'mark_seen' => false,
             'move_table' => true,
+            'break_table' => true,
         ], $confirm);
     }
 
@@ -142,11 +147,11 @@ final class ConfirmTest extends TestCase
     public function test_the_confirm_card_shows_no_record_ids_and_no_nested_data_as_code(): void
     {
         app('translator')->addLines(['validation.values.readers.omar_k' => 'Omar Khalil'], 'en');
-        $input = ['notes' => [['id' => 3855, 'pinned' => false], ['id' => 3856]], 'reader_id' => 12, 'readers' => ['front_desk_team', 'omar_k', 'Sara'], 'notify' => true, 'dueDate' => '2026-12-20', 'place' => ['id' => 4, 'name' => 'Front desk', 'open' => false], 'remark' => ''];
+        $input = ['notes' => [['id' => 3855, 'pinned' => false], ['id' => 3856]], 'reader_id' => 12, 'readers' => ['front_desk_team', 'omar_k', 'Sara'], 'tax_id' => 'NL001', 'customerID' => 44, 'nickname' => 'john_doe', 'notify' => true, 'dueDate' => '2026-12-20', 'place' => ['id' => 4, 'name' => 'Front desk', 'open' => false], 'remark' => ''];
         $events = $this->ask('share_notes', $input);
         $card = collect($events)->firstWhere('kind', 'confirm');
 
-        $this->assertSame(['notes' => 'pinned: no', 'readers' => 'front desk team, Omar Khalil, Sara', 'notify' => 'yes', 'due date' => '2026-12-20', 'place' => 'Front desk, open: no'], $card['input']);
+        $this->assertSame(['notes' => 'pinned: no', 'readers' => 'front desk team, Omar Khalil, Sara', 'tax id' => 'NL001', 'nickname' => 'john_doe', 'notify' => 'yes', 'due date' => '2026-12-20', 'place' => 'Front desk, open: no'], $card['input']);
 
         $this->confirm($events, $card['id']);
         $this->assertSame(['share 3855,3856 with 12'], ConfirmedController::$ran);
@@ -195,6 +200,45 @@ final class ConfirmTest extends TestCase
 
         $this->assertSame('I will send the note to the reader.', $card['message']);
         $this->assertSame(['Note' => 'Call the printer', 'To' => 'Reader 12 (asked by 7)'], $card['input']);
+    }
+
+    public function test_an_action_that_removes_something_shows_its_real_values_under_the_sentence(): void
+    {
+        $events = $this->ask('remove_notes', ['folder' => 'archive', 'what_will_happen' => 'I will remove the notes of last week.']);
+        $card = collect($events)->firstWhere('kind', 'confirm');
+
+        $this->assertSame('I will remove the notes of last week.', $card['message']);
+        $this->assertSame(['folder' => 'archive'], $card['input']);
+        $this->assertTrue($card['danger']);
+    }
+
+    public function test_a_summary_that_fails_leaves_the_card_and_the_chat_standing(): void
+    {
+        $events = $this->ask('break_table', ['seats' => 2]);
+        $card = collect($events)->firstWhere('kind', 'confirm');
+
+        $this->assertSame(['seats' => 2], $card['input']);
+        $this->assertNotNull(collect($events)->firstWhere('type', 'done'));
+    }
+
+    public function test_a_sentence_that_is_no_text_is_left_out_and_the_assistant_is_told_to_say_it(): void
+    {
+        $events = $this->ask('add_note', ['text' => 'Call', 'what_will_happen' => ['nested' => true]]);
+        $card = collect($events)->firstWhere('kind', 'confirm');
+
+        $this->assertArrayNotHasKey('message', $card);
+        $this->assertSame(['text' => 'Call'], $card['input']);
+        Http::assertSent(fn ($r) => str_contains(json_encode($r['messages'] ?? []), 'without a description from you'));
+    }
+
+    public function test_an_action_with_an_input_of_its_own_under_that_name_keeps_it(): void
+    {
+        $events = $this->ask('plan_note', ['what_will_happen' => 'the meeting moves']);
+        $card = collect($events)->firstWhere('kind', 'confirm');
+
+        $this->assertArrayNotHasKey('message', $card);
+        $this->confirm($events, $card['id']);
+        $this->assertSame(['plan the meeting moves'], ConfirmedController::$ran);
     }
 
     public function test_check_refuses_record_ids_among_the_hidden_fields(): void
@@ -298,12 +342,28 @@ class ConfirmedController extends Controller
         return response()->json(['removed' => $note]);
     }
 
-    #[ToolAttribute('Shares notes of the user with readers', name: 'share_notes', rules: ['notes' => 'required|array', 'notes.*.id' => 'required|integer', 'notes.*.pinned' => 'boolean', 'reader_id' => 'required|integer', 'readers' => 'array', 'notify' => 'boolean', 'dueDate' => 'string', 'place' => 'array', 'remark' => 'nullable|string'])]
+    #[ToolAttribute('Shares notes of the user with readers', name: 'share_notes', rules: ['notes' => 'required|array', 'notes.*.id' => 'required|integer', 'notes.*.pinned' => 'boolean', 'reader_id' => 'required|integer', 'readers' => 'array', 'readers.*' => 'in:front_desk_team,omar_k,Sara,john_doe', 'tax_id' => 'nullable|string', 'customerID' => 'nullable|integer', 'nickname' => 'nullable|string', 'notify' => 'boolean', 'dueDate' => 'string', 'place' => 'array', 'remark' => 'nullable|string'])]
     public function share(Request $request)
     {
         self::$ran[] = 'share '.implode(',', array_column($request->input('notes'), 'id')).' with '.$request->input('reader_id');
 
         return response()->json(['shared' => true]);
+    }
+
+    #[ToolAttribute('Removes every note in a folder of the user', name: 'remove_notes', rules: ['folder' => 'required|string'])]
+    public function clear(Request $request)
+    {
+        self::$ran[] = 'clear '.$request->input('folder');
+
+        return response()->json(['removed' => true]);
+    }
+
+    #[ToolAttribute('Plans a note about what will happen', name: 'plan_note', rules: ['what_will_happen' => 'required|string'])]
+    public function plan(Request $request)
+    {
+        self::$ran[] = 'plan '.$request->input('what_will_happen');
+
+        return response()->json(['planned' => true]);
     }
 
     #[ToolAttribute('Sends one note of the user to a reader', name: 'send_note', rules: ['reader_id' => 'required|integer'], summary: NoteSummary::class)]
@@ -346,6 +406,23 @@ class MoveTable extends Tool
     public function handle(Request $request): array
     {
         return ['message' => 'Moved.'];
+    }
+}
+
+class BreakTable extends Tool
+{
+    protected string $description = 'Marks a table as broken';
+
+    protected array $rules = ['seats' => 'required|integer'];
+
+    public function summary(array $input, $user): ?array
+    {
+        throw new \RuntimeException('the table is gone');
+    }
+
+    public function handle(Request $request): array
+    {
+        return ['message' => 'Marked.'];
     }
 }
 

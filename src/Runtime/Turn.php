@@ -130,7 +130,7 @@ class Turn
                     }
                     $started = hrtime(true);
                     $outcome = $this->call($block['name'], (array) $block['input']);
-                    $this->trace($block['name'], (array) $block['input'], $outcome, $started);
+                    $this->trace($block['name'], array_diff_key((array) $block['input'], isset($this->actions[$block['name']]) && ! self::ownsSaid($this->actions[$block['name']]) ? [self::SAID => true] : []), $outcome, $started);
                     $results[] = [
                         'type' => 'tool_result',
                         'tool_use_id' => $block['id'],
@@ -217,9 +217,18 @@ class Turn
     /** The input every confirming action takes besides its own: the assistant's plain sentence for the confirm card. */
     private const SAID = 'what_will_happen';
 
-    /** An action's input with the sentence the assistant writes for the user who confirms it. */
+    /** Whether the action has an input of its own under the sentence's name: it then keeps it, and its card has no sentence. */
+    private static function ownsSaid(array $action): bool
+    {
+        return isset(((array) ($action['schema']['properties'] ?? []))[self::SAID]);
+    }
+
+    /** An action's input with the sentence the assistant writes for the user who confirms it; an action that has an input of that name keeps its own. */
     private static function withSaid(array $schema): array
     {
+        if (isset(((array) ($schema['properties'] ?? []))[self::SAID])) {
+            return $schema;
+        }
         $schema['type'] = 'object';
         $schema['properties'] = (array) ($schema['properties'] ?? []) + [self::SAID => ['type' => 'string', 'description' => 'For the user, in their language: one or two plain sentences that say what this will do and for whom, with the names and words they know. Never ids, field names or codes. They read it on the confirm card.']];
         $schema['required'] = array_values(array_unique([...(array) ($schema['required'] ?? []), self::SAID]));
@@ -252,15 +261,21 @@ class Turn
             return ['ok' => false, 'error' => 'there is no such action for this user'];
         }
         // what the assistant says the action will do is for the card, never for the action
-        $said = trim((string) ($input[self::SAID] ?? ''));
-        unset($input[self::SAID]);
+        $said = '';
+        if (! self::ownsSaid($action)) {
+            $said = is_string($input[self::SAID] ?? null) ? trim($input[self::SAID]) : '';
+            unset($input[self::SAID]);
+        }
         if ($action['confirm']) {
             $id = Conversation::confirmId($name, $input);
             $this->conversation->pending[$id] = ['tool' => $name, 'input' => $input];
-            $shown = Shown::rows($action, $input, $this->visitor === null ? $this->request->user() : null, $said !== '');
+            // an action that removes something shows what it will run with under the sentence: the user sees the real values, not only the assistant's words
+            $shown = Shown::rows($action, $input, $this->visitor === null ? $this->request->user() : null, $said !== '' && $action['verb'] !== 'DELETE');
             ($this->emit)(array_filter(['type' => 'card', 'kind' => 'confirm', 'id' => $id, 'title' => $action['label'] ?? $action['description'], 'message' => $said], fn ($v) => $v !== '') + ['input' => (object) $shown, 'danger' => $action['verb'] === 'DELETE']);
 
-            return ['ok' => true, 'result' => ['status' => 'needs_confirmation', 'note' => 'The user sees a confirm card with your description and a button. Nothing has happened yet. Do not describe the action again: at most one short line that they can confirm.']];
+            return ['ok' => true, 'result' => ['status' => 'needs_confirmation', 'note' => $said !== ''
+                ? 'The user sees a confirm card with your description and a button. Nothing has happened yet. Do not describe the action again: at most one short line that they can confirm.'
+                : 'The user sees a confirm card with a button, without a description from you. Nothing has happened yet. Say in one or two plain sentences what will happen and for whom, and that they can confirm.']];
         }
         ($this->emit)(['type' => 'step', 'label' => $action['label'] ?? __('rekhu-assistant::messages.working')]);
         $outcome = $this->usageOf($name, Dispatcher::run($action, $input, $this->request, $this->conversation, $this->emit));
@@ -330,7 +345,7 @@ class Turn
             return;
         }
         // a file: a download button, whatever kind of action made it
-        if ($outcome['ok'] && ($outcome['result']['status'] ?? null) === 'file') {
+        if ($outcome['ok'] && ($outcome['result']['status'] ?? null) === 'file' && isset($outcome['result']['url'], $outcome['result']['name'])) {
             ($this->emit)(['type' => 'card', 'kind' => 'file', 'title' => $action['label'] ?? $outcome['result']['name'], 'name' => $outcome['result']['name'], 'url' => $outcome['result']['url'], 'size' => $outcome['result']['size']]);
 
             return;

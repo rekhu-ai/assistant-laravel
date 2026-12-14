@@ -1,4 +1,4 @@
-/*! @rekhu/assistant-widget 0.9.0 · https://rekhu.com · generated from src/index.js, do not edit */
+/*! @rekhu/assistant-widget 0.9.1 · https://rekhu.com · generated from src/index.js, do not edit */
 (() => {
 /*
  * The Rekhu Assistant widget: a chat button and panel as <rekhu-assistant>, in its own shadow DOM so the app's CSS and
@@ -1175,9 +1175,10 @@ const build = () => class RekhuAssistantElement extends HTMLElement {
             el.setAttribute('part', 'card file');
         }
         if (event.kind === 'confirm') {
-            // the server sends what the user reads, a label and a text per row; data that is not a text is never drawn
+            // the server sends what the user reads; the assistant's sentence is shown as words, without a link to follow above the button,
+            // and a row that is not a text is never drawn
             const rows = Object.entries(event.input || {}).filter(([, v]) => v !== null && typeof v !== 'object').map(([k, v]) => `<dt>${escape(k)}</dt><dd>${escape(v)}</dd>`).join('');
-            const el = this.add('card', `<div class="title">${escape(event.title)}</div>${event.message ? `<div class="detail said">${markdown(String(event.message))}</div>` : ''}${rows ? `<dl>${rows}</dl>` : ''}<div class="row"><button class="btn ${event.danger ? 'danger' : ''}" data-yes>${escape(this.t.confirm)}</button><button class="btn light" data-no>${escape(this.t.cancel)}</button></div>`);
+            const el = this.add('card', `<div class="title">${escape(event.title)}</div>${event.message ? `<div class="detail said">${markdown(String(event.message)).replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1')}</div>` : ''}${rows ? `<dl>${rows}</dl>` : ''}<div class="row"><button class="btn ${event.danger ? 'danger' : ''}" data-yes>${escape(this.t.confirm)}</button><button class="btn light" data-no>${escape(this.t.cancel)}</button></div>`);
             const buttons = el.querySelectorAll('button');
             el.querySelector('[data-yes]').addEventListener('click', () => {
                 if (this.busy) return;

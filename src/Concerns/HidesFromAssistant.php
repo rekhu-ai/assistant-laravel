@@ -6,13 +6,15 @@ use Rekhu\Assistant\RekhuAssistant;
 
 /**
  * For an Eloquent model with columns the assistant never reads. They stay in the app's own pages and API; only while
- * an action runs for the assistant are they left out, as $hidden leaves them out everywhere.
+ * an action runs for the assistant are they left out, as $hidden leaves them out everywhere. That holds for everything
+ * the action itself writes out meanwhile (a search index, a cached copy, a job run at once): keep such work out of
+ * the actions the assistant runs, or queue it. Never hide a record's id: the assistant needs it for the next action.
  *
  *     class Product extends Model
  *     {
  *         use HidesFromAssistant;
  *
- *         protected $hiddenFromAssistant = ['cost_price', 'supplier_id', 'internal_note'];
+ *         protected $hiddenFromAssistant = ['cost_price', 'internal_note'];
  *     }
  */
 trait HidesFromAssistant

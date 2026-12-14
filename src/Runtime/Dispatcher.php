@@ -60,10 +60,11 @@ class Dispatcher
             $outcome['usage'] = [...($outcome['usage'] ?? []), ...array_values(array_filter((array) $outcome['result'][Usage::KEY], 'is_array'))];
             unset($outcome['result'][Usage::KEY]);
         }
-        if ($outcome['ok'] && ($action['fields'] ?? []) && ($outcome['result']['status'] ?? null) !== 'file') {
+        $file = $outcome['ok'] && is_array($outcome['result'] ?? null) && ($outcome['result']['status'] ?? null) === 'file' && isset($outcome['result']['url'], $outcome['result']['name']);
+        if ($outcome['ok'] && ($action['fields'] ?? []) && ! $file) {
             $outcome['result'] = Shape::pick($outcome['result'], $action['fields']);
         }
-        if ($outcome['ok'] && ($outcome['result']['status'] ?? null) !== 'file') {
+        if ($outcome['ok'] && ! $file) {
             $outcome['result'] = Shape::without($outcome['result'], (array) config('rekhu-assistant.hidden', []));
         }
 
@@ -214,8 +215,9 @@ class Dispatcher
                 $value === null => ['status' => 'done'],
                 $value instanceof Arrayable => $value->toArray(),
                 $value instanceof JsonSerializable => $value->jsonSerialize(),
-                is_array($value) => $value,
-                default => ['result' => $value],
+                // models inside an array are written out here, while what is hidden from the assistant still is
+                is_array($value) => (array) json_decode((string) json_encode($value), true),
+                default => ['result' => is_object($value) ? json_decode((string) json_encode($value), true) : $value],
             }] + ($usage ? ['usage' => $usage] : []);
         } catch (Throwable $e) {
             return self::failure($e);

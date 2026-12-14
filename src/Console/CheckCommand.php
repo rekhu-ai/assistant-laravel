@@ -44,7 +44,7 @@ class CheckCommand extends Command
      */
     private function hiddenIds(): void
     {
-        $ids = array_values(array_filter((array) config('rekhu-assistant.hidden', []), fn ($name) => (bool) preg_match('/^\*?_?(id|ids|uuid)$|_(id|ids|uuid)$/i', (string) $name)));
+        $ids = array_values(array_filter((array) config('rekhu-assistant.hidden', []), fn ($name) => (bool) preg_match('/^\*?_?(id|ids|uuid)$|_(id|ids|uuid)$|[a-z](Id|Ids|ID|Uuid)$/', (string) $name)));
         if (! $ids) {
             return;
         }

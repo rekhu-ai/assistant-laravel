@@ -32,6 +32,7 @@
           <button v-else-if="m.role === 'page'" class="rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-800" @click="go(m.url)">{{ m.text }} →</button>
           <div v-else-if="m.role === 'confirm'" class="rounded-xl border p-3 text-sm">
             <p class="font-semibold">{{ m.text }}</p>
+            <p v-if="m.message" class="mt-1 text-sm text-gray-800">{{ m.message }}</p>
             <dl class="mt-1 text-xs text-gray-600"><template v-for="(v, k) in m.input" :key="k"><dt class="inline font-medium">{{ k }}:</dt> <dd class="inline">{{ v }}</dd><br></template></dl>
             <div v-if="!m.answered" class="mt-2 flex gap-2">
               <button class="rounded bg-teal-700 px-3 py-1 text-xs text-white" @click="confirm(m)">Confirm</button>
@@ -98,7 +99,7 @@ async function run(payload) {
       if (event.type === 'card') {
         endStep(); bubble = null;
         if (event.kind === 'page') messages.value.push({ role: 'page', text: event.label, url: event.url });
-        if (event.kind === 'confirm') messages.value.push(reactive({ role: 'confirm', text: event.title, input: event.input, id: event.id, answered: false }));
+        if (event.kind === 'confirm') messages.value.push(reactive({ role: 'confirm', text: event.title, message: event.message, input: event.input, id: event.id, answered: false }));
         if (event.kind === 'done' || event.kind === 'failed') messages.value.push({ role: event.kind, text: event.title, detail: event.message });
         if (event.kind === 'done') refreshNuxtData(); // the app's data changed
       }
