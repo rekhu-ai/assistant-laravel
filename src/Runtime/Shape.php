@@ -31,14 +31,23 @@ class Shape
         return self::only($result, $fields);
     }
 
-    /** The result without the fields named in $hidden ('cost_price', '*_token'), at every depth. */
-    public static function without(mixed $result, array $hidden): mixed
+    /**
+     * The result without the fields named in $hidden ('cost_price', '*_token'), at every depth. $own names what the
+     * package itself reads at the top of a result (the card's message, its page, the cards an action shows): those
+     * are for the user and stay as they are.
+     */
+    public static function without(mixed $result, array $hidden, array $own = []): mixed
     {
         if (! $hidden || ! is_array($result)) {
             return $result;
         }
         $out = [];
         foreach ($result as $key => $value) {
+            if (is_string($key) && in_array($key, $own, true)) {
+                $out[$key] = $value;
+
+                continue;
+            }
             if (is_string($key) && Str::is($hidden, $key)) {
                 continue;
             }

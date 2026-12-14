@@ -2,6 +2,12 @@
 
 All notable changes to `rekhu/assistant-laravel`. Versions follow [semantic versioning](https://semver.org).
 
+## 0.17.2 · 15 December 2026
+
+- **Hiding leaves the result card alone.** With `message` or `page` among the hidden fields, the card that says an action is done lost its text and its link. What the package itself reads at the top of a result (the card's `message`, its `page`, the cards an action shows) now stays; the same names deeper in the result are hidden as before.
+- **`rekhu:assistant:check` finds a summary that cannot be called**: a class or method that does not exist, or a parameter that is neither `$input` nor `$user`.
+- Same as `@rekhu/assistant-node` 0.11.2.
+
 ## 0.17.1 · 14 December 2026
 
 - **An action that removes something shows its real values.** Under the assistant's sentence, the confirm card of a `DELETE` action lists what it will run with, so the user sees the values themselves before something is gone. Other cards keep the sentence alone.

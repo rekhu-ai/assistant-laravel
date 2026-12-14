@@ -20,7 +20,7 @@ final class HiddenTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        RekhuAssistant::tools([CheapestProduct::class, ProductPair::class]);
+        RekhuAssistant::tools([CheapestProduct::class, ProductPair::class, RepriceProduct::class]);
     }
 
     protected function defineRoutes($router): void
@@ -44,6 +44,13 @@ final class HiddenTest extends TestCase
         config(['rekhu-assistant.hidden' => ['price', '*_token']]);
 
         $this->assertSame(['ok' => true, 'result' => ['data' => [['name' => 'Flyer', 'supplier' => ['name' => 'Paper Co']]]]], $this->outcome('list_products'));
+    }
+
+    public function test_hiding_leaves_the_result_cards_own_message_and_page(): void
+    {
+        config(['rekhu-assistant.hidden' => ['message', 'page', 'price']]);
+
+        $this->assertSame(['ok' => true, 'result' => ['message' => 'Price changed.', 'page' => '/products/1', 'product' => ['name' => 'Flyer']]], $this->outcome('reprice_product'));
     }
 
     /** The outcome of one action, run as the test user. */
@@ -79,6 +86,18 @@ class HiddenController extends Controller
     public function index()
     {
         return response()->json(['data' => [self::product()]]);
+    }
+}
+
+class RepriceProduct extends Tool
+{
+    protected string $description = 'Changes the price of a product and says so';
+
+    protected bool $confirm = false;
+
+    public function handle(): array
+    {
+        return ['message' => 'Price changed.', 'page' => '/products/1', 'product' => ['name' => 'Flyer', 'price' => 12, 'message' => 'internal']];
     }
 }
 

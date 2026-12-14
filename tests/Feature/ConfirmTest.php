@@ -241,6 +241,13 @@ final class ConfirmTest extends TestCase
         $this->assertSame(['plan the meeting moves'], ConfirmedController::$ran);
     }
 
+    public function test_check_finds_a_summary_that_cannot_be_called(): void
+    {
+        config(['rekhu-assistant.actions.include' => ['notes.store' => ['description' => 'Adds a note for the user with the given text', 'name' => 'add_note', 'rules' => ['text' => 'required|string'], 'summary' => 'App\\Missing\\NoteSummary']]]);
+
+        $this->artisan('rekhu:assistant:check', ['--no-run' => true])->expectsOutputToContain('Its summary cannot be called: there is no class App\\Missing\\NoteSummary.')->assertFailed();
+    }
+
     public function test_check_refuses_record_ids_among_the_hidden_fields(): void
     {
         config(['rekhu-assistant.hidden' => ['cost_price', 'id', 'child_id']]);

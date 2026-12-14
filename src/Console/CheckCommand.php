@@ -159,6 +159,27 @@ class CheckCommand extends Command
     }
 
     /** @return list<array{string, string}> what is unclear in how the action is described */
+    /** Why a route's summary ("Class" or "Class@method") cannot be called with the input and the user; null when it can. */
+    private static function summaryFault(string $summary): ?string
+    {
+        [$class, $method] = array_pad(explode('@', $summary, 2), 2, '__invoke');
+        if (! class_exists($class)) {
+            return 'there is no class '.$class.'.';
+        }
+        if (! method_exists($class, $method)) {
+            return $class.' has no '.$method.'().';
+        }
+        foreach ((new ReflectionMethod($class, $method))->getParameters() as $parameter) {
+            $type = $parameter->getType();
+            $resolvable = $type instanceof ReflectionNamedType && ! $type->isBuiltin();
+            if (! in_array($parameter->getName(), ['input', 'user'], true) && ! $resolvable && ! $parameter->isOptional()) {
+                return 'its parameter $'.$parameter->getName().' is neither $input nor $user.';
+            }
+        }
+
+        return null;
+    }
+
     private function setup(array $action): array
     {
         $found = [];
@@ -167,6 +188,9 @@ class CheckCommand extends Command
             $found[] = ['problem', 'The description is too short to tell the assistant what the action does and returns.'];
         } elseif (mb_strlen($description) > 700) {
             $found[] = ['hint', 'The description is '.mb_strlen($description).' characters: move what each input means to "inputs" and keep it to what the action does.'];
+        }
+        if (! empty($action['summary']) && ($why = self::summaryFault((string) $action['summary']))) {
+            $found[] = ['problem', 'Its summary cannot be called: '.$why.' The confirm card is then shown without it.'];
         }
         $route = $action['route'] ?? null;
         $parameters = $route instanceof Route ? $route->parameterNames() : [];

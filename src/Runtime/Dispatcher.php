@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use JsonSerializable;
+use Rekhu\Assistant\Card;
 use Rekhu\Assistant\Catalogue\Routes;
 use Rekhu\Assistant\RekhuAssistant;
 use Rekhu\Assistant\Tool;
@@ -65,7 +66,7 @@ class Dispatcher
             $outcome['result'] = Shape::pick($outcome['result'], $action['fields']);
         }
         if ($outcome['ok'] && ! $file) {
-            $outcome['result'] = Shape::without($outcome['result'], (array) config('rekhu-assistant.hidden', []));
+            $outcome['result'] = Shape::without($outcome['result'], (array) config('rekhu-assistant.hidden', []), ['message', 'page', Card::KEY]);
         }
 
         return $outcome;
