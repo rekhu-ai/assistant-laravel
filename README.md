@@ -479,9 +479,9 @@ class Product extends Model
 }
 ```
 
-It works as `$hidden` does, but only while an action runs for the assistant: your pages and API keep the columns. For fields that are not a model's columns, or to hide a name everywhere, use the config: `'hidden' => ['cost_price', '*_token']` leaves them out of every action's result, at any depth. Keep the ids of records the assistant has to act on; it needs them for the next action and never shows them to the user.
+It works as `$hidden` does, but only while an action runs for the assistant: your pages and API keep the columns. For fields that are not a model's columns, or to hide a name everywhere, use the config: `'hidden' => ['cost_price', '*_token']` leaves them out of every action's result, at any depth. **Never hide record ids.** Hidden means the assistant itself does not get the field, so without `id` it cannot tell the next action which child, order or invoice it is for. Your users do not see ids either way: the confirm card leaves them out and the assistant does not write them. `php artisan rekhu:assistant:check` reports ids in `hidden` as a problem.
 
-**What the confirm card says.** The card is for your user, so it shows words: the input without record ids (`id`, `…_id`, `…Id`), a list with commas, yes or no for a switch, and each field under its name from your `validation.attributes` language lines. Where the input is mostly ids, write the rows yourself, a label and a text each:
+**What the confirm card says.** The card is for your user, so it shows words: the input without record ids (`id`, `…_id`, `…Id`), a list with commas, yes or no for a switch, and each field under its name from your `validation.attributes` language lines. A code such as `left_knee_front` reads "left knee front"; give it your own name per language with Laravel's value lines (`'values' => ['injured_part' => ['left_knee_front' => 'Left knee, front']]` in `lang/xx/validation.php`). Where the input is mostly ids, write the rows yourself, a label and a text each:
 
 ```php
 // a Tool class

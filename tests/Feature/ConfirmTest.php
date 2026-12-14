@@ -141,11 +141,12 @@ final class ConfirmTest extends TestCase
 
     public function test_the_confirm_card_shows_no_record_ids_and_no_nested_data_as_code(): void
     {
-        $input = ['notes' => [['id' => 3855], ['id' => 3856]], 'reader_id' => 12, 'readers' => ['Sara', 'Omar'], 'notify' => true, 'dueDate' => '2026-12-20', 'place' => ['id' => 4, 'name' => 'Front desk'], 'remark' => ''];
+        app('translator')->addLines(['validation.values.readers.omar_k' => 'Omar Khalil'], 'en');
+        $input = ['notes' => [['id' => 3855, 'pinned' => false], ['id' => 3856]], 'reader_id' => 12, 'readers' => ['front_desk_team', 'omar_k', 'Sara'], 'notify' => true, 'dueDate' => '2026-12-20', 'place' => ['id' => 4, 'name' => 'Front desk', 'open' => false], 'remark' => ''];
         $events = $this->ask('share_notes', $input);
         $card = collect($events)->firstWhere('kind', 'confirm');
 
-        $this->assertSame(['readers' => 'Sara, Omar', 'notify' => 'yes', 'due date' => '2026-12-20', 'place' => 'Front desk'], $card['input']);
+        $this->assertSame(['notes' => 'pinned: no', 'readers' => 'front desk team, Omar Khalil, Sara', 'notify' => 'yes', 'due date' => '2026-12-20', 'place' => 'Front desk, open: no'], $card['input']);
 
         $this->confirm($events, $card['id']);
         $this->assertSame(['share 3855,3856 with 12'], ConfirmedController::$ran);
@@ -168,6 +169,13 @@ final class ConfirmTest extends TestCase
         $card = collect($events)->firstWhere('kind', 'confirm');
 
         $this->assertSame(['Booking' => 'Dinner for Sara Ali', 'Seats' => 6], $card['input']);
+    }
+
+    public function test_check_refuses_record_ids_among_the_hidden_fields(): void
+    {
+        config(['rekhu-assistant.hidden' => ['cost_price', 'id', 'child_id']]);
+
+        $this->artisan('rekhu:assistant:check', ['--no-run' => true])->expectsOutputToContain('The config hides id, child_id from the assistant')->assertFailed();
     }
 
     public function test_check_and_status_say_how_each_action_runs(): void
@@ -264,7 +272,7 @@ class ConfirmedController extends Controller
         return response()->json(['removed' => $note]);
     }
 
-    #[ToolAttribute('Shares notes of the user with readers', name: 'share_notes', rules: ['notes' => 'required|array', 'notes.*.id' => 'required|integer', 'reader_id' => 'required|integer', 'readers' => 'array', 'notify' => 'boolean', 'dueDate' => 'string', 'place' => 'array', 'remark' => 'nullable|string'])]
+    #[ToolAttribute('Shares notes of the user with readers', name: 'share_notes', rules: ['notes' => 'required|array', 'notes.*.id' => 'required|integer', 'notes.*.pinned' => 'boolean', 'reader_id' => 'required|integer', 'readers' => 'array', 'notify' => 'boolean', 'dueDate' => 'string', 'place' => 'array', 'remark' => 'nullable|string'])]
     public function share(Request $request)
     {
         self::$ran[] = 'share '.implode(',', array_column($request->input('notes'), 'id')).' with '.$request->input('reader_id');

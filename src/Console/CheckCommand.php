@@ -38,6 +38,21 @@ class CheckCommand extends Command
 
     private int $hints = 0;
 
+    /**
+     * Record ids among the fields hidden from the assistant: without an id it cannot say which record the next action
+     * is for. The user never sees ids anyway: the confirm card leaves them out and the assistant does not write them.
+     */
+    private function hiddenIds(): void
+    {
+        $ids = array_values(array_filter((array) config('rekhu-assistant.hidden', []), fn ($name) => (bool) preg_match('/^\*?_?(id|ids|uuid)$|_(id|ids|uuid)$/i', (string) $name)));
+        if (! $ids) {
+            return;
+        }
+        $this->problems++;
+        $this->line('  <fg=yellow>!</> <options=bold>hidden</>');
+        $this->line('      <fg=red>problem</> The config hides '.implode(', ', $ids).' from the assistant, so it cannot tell an action which record it is for. Take record ids out of "hidden": users do not see them on the confirm card or in answers.');
+    }
+
     public function handle(): int
     {
         $user = Rehearsal::user($this->option('user'));
@@ -48,6 +63,7 @@ class CheckCommand extends Command
         }
         $run = $user && ! $this->option('no-run');
         $this->file();
+        $this->hiddenIds();
         $actions = Actions::for($user, all: ! $user);
         $this->line('<options=bold>Checking '.count($actions).' actions</>'.($user ? ' as user '.$user->getAuthIdentifier() : '').($this->option('locale') ? ', in '.$this->option('locale') : ''));
 

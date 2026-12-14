@@ -2,6 +2,13 @@
 
 All notable changes to `rekhu/assistant-laravel`. Versions follow [semantic versioning](https://semver.org).
 
+## 0.16.1 · 14 December 2026
+
+- **Codes read as words on the confirm card.** A value such as `left_knee_front` is shown as "left knee front". Give it your own name with Laravel's value lines, per language: `'values' => ['injured_part' => ['left_knee_front' => 'Left knee, front']]` in `lang/xx/validation.php`.
+- **A yes or no inside a record says what it is about.** `children: [{id: 12, absent: false}]` used to show "children: no"; it now shows "children: absent: no". A record that holds only an id still leaves no row.
+- **Do not hide record ids from the assistant.** `hidden` and `HidesFromAssistant` take a field away from the assistant itself, so with `id` hidden it cannot tell the next action which record it is for. Users do not see ids either way: the confirm card leaves them out and the assistant does not write them. `php artisan rekhu:assistant:check` now reports record ids in the config's `hidden` as a problem.
+- Same as `@rekhu/assistant-node` 0.10.1.
+
 ## 0.16.0 · 14 December 2026
 
 - **The confirm card shows words, not data.** The card no longer prints the input as the code has it. Record ids are left out (`id`, `…_id`, `…Id`, also inside a list or a record), a list reads with commas, a switch reads yes or no in the user's language, and a field's name is the one in your `validation.attributes` language lines when there is one, else its words (`due_date` → "due date"). The action still runs with the whole input.
