@@ -466,6 +466,34 @@ Use the attribute for what the user can already do in your app, so the chat goes
 
 **Confirmations.** An action that changes something asks the user to confirm, unless it says `confirm: false`: a route with any verb but `GET`, and a Tool class without `$readonly = true`. A read never asks. Nothing runs until the user clicks **Confirm** on the card. The action and its exact input are kept on the server; a typed "yes", or anything the model writes, cannot run it.
 
+**Hidden from the assistant.** Some columns are for your pages and never for the chat: a cost price, an internal note, a token. Name them and the assistant never reads them, so they cannot come back in an answer.
+
+```php
+use Rekhu\Assistant\Concerns\HidesFromAssistant;
+
+class Product extends Model
+{
+    use HidesFromAssistant;
+
+    protected $hiddenFromAssistant = ['cost_price', 'supplier_id', 'internal_note'];
+}
+```
+
+It works as `$hidden` does, but only while an action runs for the assistant: your pages and API keep the columns. For fields that are not a model's columns, or to hide a name everywhere, use the config: `'hidden' => ['cost_price', '*_token']` leaves them out of every action's result, at any depth. Keep the ids of records the assistant has to act on; it needs them for the next action and never shows them to the user.
+
+**What the confirm card says.** The card is for your user, so it shows words: the input without record ids (`id`, `…_id`, `…Id`), a list with commas, yes or no for a switch, and each field under its name from your `validation.attributes` language lines. Where the input is mostly ids, write the rows yourself, a label and a text each:
+
+```php
+// a Tool class
+public function summary(array $input, ?Authenticatable $user): ?array
+{
+    return ['Child' => Child::findOrFail($input['child_id'])->name, 'Day' => 'today'];
+}
+
+// a route: an invokable class (or 'Class@method') that gets array $input and $user
+#[Tool('Mark children of the class as present today', summary: AttendanceSummary::class)]
+```
+
 ### Actions from the config
 
 Routes whose controller you do not want to touch (a vendor package's, generated code) become actions from `config/rekhu-assistant.php`, by route name or `VERB uri`. And routes you never want offered are blocked there, whatever their attribute says:
@@ -481,7 +509,7 @@ Routes whose controller you do not want to touch (a vendor package's, generated 
 ],
 ```
 
-An entry takes the same as `#[Tool]`: `description`, and optionally `name`, `confirm`, `rules`, `guests`, `label`.
+An entry takes the same as `#[Tool]`: `description`, and optionally `name`, `confirm`, `rules`, `guests`, `label`, `summary`.
 
 **What the user reads.** The description is for the assistant and is never shown. While an action runs, and on its confirm and done cards, the user reads its `label`: short, in their words, a text or one per language. Without a label they read a neutral "Working on it…" in their language.
 
@@ -527,7 +555,7 @@ How well the assistant works depends mostly on how you describe your actions. Th
 
 **Read first, then change.** Give the assistant a way to find a record (a list with `search`) before every action that changes one; it then shows the user what it found and asks the right question.
 
-**Changes are confirmed.** Every action that changes something asks the user to click **Confirm**: a route with any verb but `GET`, a Tool class without `$readonly = true`. Give `confirm: false` only to a change small enough to run at once (marking something as read), and mark every Tool class that only reads as `$readonly`. The confirm card shows the exact input, and nothing runs until the click.
+**Changes are confirmed.** Every action that changes something asks the user to click **Confirm**: a route with any verb but `GET`, a Tool class without `$readonly = true`. Give `confirm: false` only to a change small enough to run at once (marking something as read), and mark every Tool class that only reads as `$readonly`. The confirm card says what will happen in the user's words, and nothing runs until the click.
 
 **Say when it does not apply.** "of an order that has not shipped yet" keeps the assistant from trying; your form request's `authorize()` and rules still refuse it if it does.
 
@@ -965,7 +993,7 @@ Browser (widget)  ──▶  your Laravel app (this package)  ──▶  Rekhu  
 | Guarantee | How |
 |---|---|
 | **It acts as the user** | Every action runs as the signed-in user through your own middleware, policies and validation. The assistant cannot do anything the user could not do in your app. |
-| **Clicks, not words** | Confirmations are held on the server. Only the user's click on the card runs the action, with exactly the input they saw. |
+| **Clicks, not words** | Confirmations are held on the server. Only the user's click on the card runs the action, with exactly the input kept for that card. |
 | **CSRF and guards** | The CSRF check stays on for cookie sign-in, the public chat included. API mode uses your API guard. |
 | **Throttling** | The chat is rate limited; the public chat adds caps per visitor, per IP address and per day. |
 | **No markup from the model** | The widget escapes everything the model writes and only links to `http(s)` addresses or your own paths. |

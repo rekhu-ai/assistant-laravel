@@ -21,7 +21,7 @@ final class ConfirmTest extends TestCase
     {
         parent::setUp();
         ConfirmedController::$ran = [];
-        RekhuAssistant::tools([BookTable::class, FreeTables::class, MarkSeen::class]);
+        RekhuAssistant::tools([BookTable::class, FreeTables::class, MarkSeen::class, MoveTable::class]);
         Http::fake(['rekhu.test/*' => fn () => Http::response(array_shift($this->queue) ?? '', 200, ['Content-Type' => 'text/event-stream'])]);
     }
 
@@ -33,6 +33,8 @@ final class ConfirmTest extends TestCase
         $router->post('/api/notes/{note}/pin', [ConfirmedController::class, 'pin'])->name('notes.pin');
         $router->delete('/api/notes/{note}', [ConfirmedController::class, 'destroy'])->name('notes.destroy');
         $router->get('/api/notes/export', [ConfirmedController::class, 'export'])->name('notes.export');
+        $router->post('/api/notes/share', [ConfirmedController::class, 'share'])->name('notes.share');
+        $router->post('/api/notes/{note}/send', [ConfirmedController::class, 'send'])->name('notes.send');
     }
 
     public function test_every_action_that_changes_something_confirms_unless_it_says_false(): void
@@ -46,9 +48,12 @@ final class ConfirmTest extends TestCase
             'pin_note' => false,
             'remove_note' => true,
             'export_notes' => true,
+            'share_notes' => true,
+            'send_note' => true,
             'book_table' => true,
             'free_tables' => false,
             'mark_seen' => false,
+            'move_table' => true,
         ], $confirm);
     }
 
@@ -132,6 +137,37 @@ final class ConfirmTest extends TestCase
         $this->assertSame(['free', 'seen'], ConfirmedController::$ran);
         $this->assertNull(collect($changed)->firstWhere('kind', 'confirm'));
         $this->assertNotNull(collect($changed)->firstWhere('kind', 'done'));
+    }
+
+    public function test_the_confirm_card_shows_no_record_ids_and_no_nested_data_as_code(): void
+    {
+        $input = ['notes' => [['id' => 3855], ['id' => 3856]], 'reader_id' => 12, 'readers' => ['Sara', 'Omar'], 'notify' => true, 'dueDate' => '2026-12-20', 'place' => ['id' => 4, 'name' => 'Front desk'], 'remark' => ''];
+        $events = $this->ask('share_notes', $input);
+        $card = collect($events)->firstWhere('kind', 'confirm');
+
+        $this->assertSame(['readers' => 'Sara, Omar', 'notify' => 'yes', 'due date' => '2026-12-20', 'place' => 'Front desk'], $card['input']);
+
+        $this->confirm($events, $card['id']);
+        $this->assertSame(['share 3855,3856 with 12'], ConfirmedController::$ran);
+    }
+
+    public function test_a_route_says_what_its_confirm_card_shows_with_a_summary(): void
+    {
+        $events = $this->ask('send_note', ['note' => '9', 'reader_id' => 12]);
+        $card = collect($events)->firstWhere('kind', 'confirm');
+
+        $this->assertSame(['Note' => 'Call the printer', 'To' => 'Reader 12 (asked by 7)'], $card['input']);
+
+        $this->confirm($events, $card['id']);
+        $this->assertSame(['send 9 to 12'], ConfirmedController::$ran);
+    }
+
+    public function test_a_tool_class_says_what_its_confirm_card_shows_with_summary(): void
+    {
+        $events = $this->ask('move_table', ['booking_id' => 31, 'seats' => 6]);
+        $card = collect($events)->firstWhere('kind', 'confirm');
+
+        $this->assertSame(['Booking' => 'Dinner for Sara Ali', 'Seats' => 6], $card['input']);
     }
 
     public function test_check_and_status_say_how_each_action_runs(): void
@@ -228,12 +264,54 @@ class ConfirmedController extends Controller
         return response()->json(['removed' => $note]);
     }
 
+    #[ToolAttribute('Shares notes of the user with readers', name: 'share_notes', rules: ['notes' => 'required|array', 'notes.*.id' => 'required|integer', 'reader_id' => 'required|integer', 'readers' => 'array', 'notify' => 'boolean', 'dueDate' => 'string', 'place' => 'array', 'remark' => 'nullable|string'])]
+    public function share(Request $request)
+    {
+        self::$ran[] = 'share '.implode(',', array_column($request->input('notes'), 'id')).' with '.$request->input('reader_id');
+
+        return response()->json(['shared' => true]);
+    }
+
+    #[ToolAttribute('Sends one note of the user to a reader', name: 'send_note', rules: ['reader_id' => 'required|integer'], summary: NoteSummary::class)]
+    public function send(Request $request, string $note)
+    {
+        self::$ran[] = 'send '.$note.' to '.$request->input('reader_id');
+
+        return response()->json(['sent' => true]);
+    }
+
     #[ToolAttribute('Sends all notes of the user to their email address', name: 'export_notes', confirm: true)]
     public function export()
     {
         self::$ran[] = 'export';
 
         return response()->json(['sent' => true]);
+    }
+}
+
+class NoteSummary
+{
+    /** The rows of the confirm card for sending a note. */
+    public function __invoke(array $input, $user): array
+    {
+        return ['Note' => 'Call the printer', 'To' => 'Reader '.$input['reader_id'].' (asked by '.$user->getAuthIdentifier().')'];
+    }
+}
+
+class MoveTable extends Tool
+{
+    protected string $description = 'Changes the number of seats of a booking of the user';
+
+    protected array $rules = ['booking_id' => 'required|integer', 'seats' => 'required|integer'];
+
+    public function summary(array $input, $user): ?array
+    {
+        return ['Booking' => 'Dinner for Sara Ali', 'Seats' => $input['seats']];
+    }
+
+    public function handle(Request $request): array
+    {
+        return ['message' => 'Moved.'];
     }
 }
 

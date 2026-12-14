@@ -59,6 +59,10 @@ return [
     // Your own rules for the assistant, in plain words: tone, what it never does, when it hands over to a person.
     'instructions' => '',
 
+    // Fields the assistant never reads, in the result of any action and at any depth: 'cost_price', '*_token'. Your
+    // pages and API keep them. For the columns of one model, use the HidesFromAssistant trait on it.
+    'hidden' => [],
+
     // What the assistant may do: every controller method marked #[Tool], plus the routes you add here (by route name or
     // "VERB uri", for routes whose controller you do not want to touch, such as a vendor package's), minus the routes you
     // block (route name or uri patterns): blocked ones are never offered, whatever their attribute says. Each call still

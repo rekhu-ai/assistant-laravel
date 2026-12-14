@@ -1,4 +1,4 @@
-/*! @rekhu/assistant-widget 0.8.1 · https://rekhu.com · generated from src/index.js, do not edit */
+/*! @rekhu/assistant-widget 0.8.2 · https://rekhu.com · generated from src/index.js, do not edit */
 (() => {
 /*
  * The Rekhu Assistant widget: a chat button and panel as <rekhu-assistant>, in its own shadow DOM so the app's CSS and
@@ -1173,7 +1173,8 @@ const build = () => class RekhuAssistantElement extends HTMLElement {
             el.setAttribute('part', 'card file');
         }
         if (event.kind === 'confirm') {
-            const rows = Object.entries(event.input || {}).map(([k, v]) => `<dt>${escape(k.replace(/_/g, ' '))}</dt><dd>${escape(typeof v === 'object' ? JSON.stringify(v) : v)}</dd>`).join('');
+            // the server sends what the user reads, a label and a text per row; data that is not a text is never drawn
+            const rows = Object.entries(event.input || {}).filter(([, v]) => v !== null && typeof v !== 'object').map(([k, v]) => `<dt>${escape(k)}</dt><dd>${escape(v)}</dd>`).join('');
             const el = this.add('card', `<div class="title">${escape(event.title)}</div>${rows ? `<dl>${rows}</dl>` : ''}<div class="row"><button class="btn ${event.danger ? 'danger' : ''}" data-yes>${escape(this.t.confirm)}</button><button class="btn light" data-no>${escape(this.t.cancel)}</button></div>`);
             const buttons = el.querySelectorAll('button');
             el.querySelector('[data-yes]').addEventListener('click', () => {

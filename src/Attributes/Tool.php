@@ -19,7 +19,9 @@ use Attribute;
  * such an action run at once, "confirm: true" asks on a GET too. "guests" offers it in the public chat
  * too, to visitors who are not signed in; its route must then work without login. "label" is what the user reads while
  * it runs and on its cards, short and in their words, a text or one per language (['en' => 'Looking up your orders',
- * 'nl' => …]); the description is for the assistant and is never shown.
+ * 'nl' => …]); the description is for the assistant and is never shown. The confirm card shows the input without
+ * record ids; "summary" says it in the user's words instead: an invokable class (or 'Class@method') that gets
+ * array $input and $user and returns the rows, ['Child' => 'Sara Ali', 'Day' => 'today'].
  */
 #[Attribute(Attribute::TARGET_METHOD)]
 class Tool
@@ -38,5 +40,6 @@ class Tool
         public string|array|null $label = null,
         public array $inputs = [],
         public array $fields = [],
+        public ?string $summary = null,
     ) {}
 }

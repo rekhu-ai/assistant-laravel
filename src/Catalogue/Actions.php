@@ -48,6 +48,7 @@ class Actions
                 'route' => $route,
                 'schema' => Schema::of($route, $tool->rules, $user, $tool->inputs),
                 'fields' => $tool->fields,
+                'summary' => $tool->summary,
                 'source' => $source,
             ];
         }
@@ -95,6 +96,7 @@ class Actions
                     label: $entry['label'] ?? null,
                     inputs: (array) ($entry['inputs'] ?? []),
                     fields: (array) ($entry['fields'] ?? []),
+                    summary: $entry['summary'] ?? null,
                 ), 'config'];
             }
         }

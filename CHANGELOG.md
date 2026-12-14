@@ -2,6 +2,20 @@
 
 All notable changes to `rekhu/assistant-laravel`. Versions follow [semantic versioning](https://semver.org).
 
+## 0.16.0 · 14 December 2026
+
+- **The confirm card shows words, not data.** The card no longer prints the input as the code has it. Record ids are left out (`id`, `…_id`, `…Id`, also inside a list or a record), a list reads with commas, a switch reads yes or no in the user's language, and a field's name is the one in your `validation.attributes` language lines when there is one, else its words (`due_date` → "due date"). The action still runs with the whole input.
+- **Say it yourself with a summary.** Where the input is mostly ids, write what the user reads on the card: a label and a text per row.
+  - **Tool classes:** `public function summary(array $input, ?Authenticatable $user): ?array { return ['Child' => Child::find($input['child_id'])->name, 'Day' => 'today']; }`.
+  - **Routes** (`#[Tool]`, the config's `actions.include`, `assistant/actions.php`): `summary: AttendanceSummary::class`, an invokable class (or `'Class@method'`) that gets `array $input` and `$user` and returns the rows.
+- The assistant names in its answer who or what the action is for.
+- **Hidden from the assistant.** Say which fields the assistant never reads, so they can never come back in an answer. Your pages and API keep them.
+  - **Per model:** `use HidesFromAssistant;` with `protected $hiddenFromAssistant = ['cost_price', 'internal_note'];` on an Eloquent model. It works as `$hidden` does, but only while an action runs for the assistant.
+  - **Everywhere:** `'hidden' => ['cost_price', '*_token']` in `config/rekhu-assistant.php` leaves those fields out of every action's result, at any depth.
+  - Keep the ids of records the assistant has to act on: it needs them to call the next action, and it never shows them to the user.
+- Front ends of your own: `input` on the confirm card is now a label and a text (or a number) per row; show them as they are. PROTOCOL.md says so. The widget it serves is `@rekhu/assistant-widget` 0.8.2.
+- Same as `@rekhu/assistant-node` 0.10.0.
+
 ## 0.15.0 · 10 December 2026
 
 - **Changes are confirmed by default.** An action that changes something now asks the user to click **Confirm** before it runs, unless you say otherwise. Until now only `DELETE` routes and actions with `confirm: true` did.

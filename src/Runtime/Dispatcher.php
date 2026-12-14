@@ -25,6 +25,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use JsonSerializable;
 use Rekhu\Assistant\Catalogue\Routes;
+use Rekhu\Assistant\RekhuAssistant;
 use Rekhu\Assistant\Tool;
 use Rekhu\Assistant\Usage;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,7 +37,8 @@ use Throwable;
  * runs (auth, can:, bindings, throttles, the app's own), then the controller. The session and cookie layers are skipped
  * because the user's session is already open and shared, so the user stays signed in and nothing is sent twice.
  * A Tool class has no route: its input is validated against its rules and its handle() is called. Either way a download
- * becomes a file the user gets a button for, and only the fields the action asks for are kept.
+ * becomes a file the user gets a button for, only the fields the action asks for are kept, and the fields the config
+ * hides are left out.
  */
 class Dispatcher
 {
@@ -52,7 +54,7 @@ class Dispatcher
     {
         // files the user attached go in by their id (att_…): the action gets them as uploaded files, as from a form
         [$input, $files] = self::files($input, $conversation);
-        $outcome = isset($action['class']) ? self::tool($action['class'], $input + $files, $outer, new ToolContext($outer, $conversation, $emit)) : self::route($action['route'], $input, $outer, $files);
+        $outcome = RekhuAssistant::during(fn () => isset($action['class']) ? self::tool($action['class'], $input + $files, $outer, new ToolContext($outer, $conversation, $emit)) : self::route($action['route'], $input, $outer, $files));
         // usage a route's result carries (Usage::attach) goes with the outcome, never to the assistant
         if ($outcome['ok'] && is_array($outcome['result'] ?? null) && isset($outcome['result'][Usage::KEY])) {
             $outcome['usage'] = [...($outcome['usage'] ?? []), ...array_values(array_filter((array) $outcome['result'][Usage::KEY], 'is_array'))];
@@ -60,6 +62,9 @@ class Dispatcher
         }
         if ($outcome['ok'] && ($action['fields'] ?? []) && ($outcome['result']['status'] ?? null) !== 'file') {
             $outcome['result'] = Shape::pick($outcome['result'], $action['fields']);
+        }
+        if ($outcome['ok'] && ($outcome['result']['status'] ?? null) !== 'file') {
+            $outcome['result'] = Shape::without($outcome['result'], (array) config('rekhu-assistant.hidden', []));
         }
 
         return $outcome;

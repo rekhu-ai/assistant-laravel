@@ -18,7 +18,7 @@ use Rekhu\Assistant\Attributes\Tool;
 class ActionsFile
 {
     /** Keys an entry may hold; anything else in the file is left alone and ignored. */
-    public const FIELDS = ['on', 'description', 'name', 'confirm', 'rules', 'guests', 'label', 'inputs', 'fields', 'why_off', 'state'];
+    public const FIELDS = ['on', 'description', 'name', 'confirm', 'rules', 'guests', 'label', 'inputs', 'fields', 'summary', 'why_off', 'state'];
 
     private static ?array $loaded = null;
 
@@ -80,6 +80,7 @@ class ActionsFile
             label: $entry['label'] ?? null,
             inputs: (array) ($entry['inputs'] ?? []),
             fields: (array) ($entry['fields'] ?? []),
+            summary: $entry['summary'] ?? null,
         );
     }
 

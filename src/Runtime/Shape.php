@@ -2,6 +2,8 @@
 
 namespace Rekhu\Assistant\Runtime;
 
+use Illuminate\Support\Str;
+
 /**
  * What an action returned, made fit for the model: only the fields the action asks for, without a paginator's links,
  * and short enough to read whole. A list that is too long loses its last rows, never its closing brackets or its
@@ -27,6 +29,23 @@ class Shape
         }
 
         return self::only($result, $fields);
+    }
+
+    /** The result without the fields named in $hidden ('cost_price', '*_token'), at every depth. */
+    public static function without(mixed $result, array $hidden): mixed
+    {
+        if (! $hidden || ! is_array($result)) {
+            return $result;
+        }
+        $out = [];
+        foreach ($result as $key => $value) {
+            if (is_string($key) && Str::is($hidden, $key)) {
+                continue;
+            }
+            $out[$key] = self::without($value, $hidden);
+        }
+
+        return $out;
     }
 
     /** Drops what only a web page needs (a paginator's links) and shortens the result to $limit characters of JSON. */

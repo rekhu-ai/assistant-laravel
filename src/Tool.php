@@ -35,7 +35,8 @@ use Rekhu\Assistant\Runtime\ToolContext;
  * handle() gets the input as the request (validated against $rules first; $request->user() is the user) and anything
  * else it asks for from the container. It returns an array, a model or collection, a JSON resource or response, or a
  * download, which the user then gets as a button. A tool that only reads says $readonly = true and runs at once. Any other
- * tool changes something: the user clicks Confirm first, unless it sets $confirm = false.
+ * tool changes something: the user clicks Confirm first, unless it sets $confirm = false. The confirm card shows the
+ * input without record ids; summary() says it in the user's words instead.
  *
  * A tool can do several steps in a row, the way a person in the app would:
  *
@@ -180,6 +181,17 @@ abstract class Tool
     public function readsOnly(): bool
     {
         return $this->readonly;
+    }
+
+    /**
+     * What the confirm card says it will do, in the user's words: ['Child' => 'Sara Ali', 'Day' => 'today']. Null shows
+     * the input itself, without record ids.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function summary(array $input, ?Authenticatable $user): ?array
+    {
+        return null;
     }
 
     /** Whether the user confirms first: every tool that changes something, unless its $confirm is false. */

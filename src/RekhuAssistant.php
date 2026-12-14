@@ -34,7 +34,7 @@ use Rekhu\Assistant\Runtime\DatabaseConversations;
  */
 class RekhuAssistant
 {
-    public const VERSION = '0.15.0';
+    public const VERSION = '0.16.0';
 
     /** The Rekhu product the keys of this package belong to: agk_<account>_assistant_<secret>. */
     public const PRODUCT = 'assistant';
@@ -103,6 +103,25 @@ class RekhuAssistant
     public static function allowsAccess(?Authenticatable $user): bool
     {
         return ! self::$access || ($user && (bool) (self::$access)($user));
+    }
+
+    private static int $acting = 0;
+
+    /** Runs $work as an action of the assistant: models with HidesFromAssistant leave their hidden columns out meanwhile. */
+    public static function during(Closure $work): mixed
+    {
+        self::$acting++;
+        try {
+            return $work();
+        } finally {
+            self::$acting--;
+        }
+    }
+
+    /** Whether an action is running for the assistant right now. */
+    public static function acting(): bool
+    {
+        return self::$acting > 0;
     }
 
     /** A text from the config: as it is, or the one for the app's locale from ['en' => …, 'ar' => …], else English, else the first. */

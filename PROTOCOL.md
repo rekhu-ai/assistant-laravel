@@ -91,7 +91,7 @@ A `text` after a `step` or a `card` starts a new answer bubble. All the bubbles 
 | `kind` | Fields | Show |
 |---|---|---|
 | `page` | `label`, `url` | a button that opens `url` (with the app's router when it has one) |
-| `confirm` | `id`, `title`, `input`, `danger` | the action and the input it will run with, a Confirm and a Cancel button; `danger` is a destructive action |
+| `confirm` | `id`, `title`, `input`, `danger` | the action and what it will do, a Confirm and a Cancel button. `input` is written for the user: a label and a text (or a number) per row, shown as they are. It never holds record ids or nested data; `danger` is a destructive action |
 | `done` | `title`, `message?`, `url?` | an action ran; the app's data changed |
 | `failed` | `title`, `message` | an action was refused or failed; `message` says why |
 | `file` | `title`, `name`, `url`, `size` | an action handed over a file: a download button with the file `name` and its `size` in bytes |

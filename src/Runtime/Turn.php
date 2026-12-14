@@ -241,8 +241,7 @@ class Turn
         if ($action['confirm']) {
             $id = Conversation::confirmId($name, $input);
             $this->conversation->pending[$id] = ['tool' => $name, 'input' => $input];
-            // the card shows what the user filled in, not the record ids in the address (the answer names the record)
-            $shown = isset($action['route']) ? array_diff_key($input, array_flip($action['route']->parameterNames())) : $input;
+            $shown = Shown::rows($action, $input, $this->visitor === null ? $this->request->user() : null);
             ($this->emit)(['type' => 'card', 'kind' => 'confirm', 'id' => $id, 'title' => $action['label'] ?? $action['description'], 'input' => (object) $shown, 'danger' => $action['verb'] === 'DELETE']);
 
             return ['ok' => true, 'result' => ['status' => 'needs_confirmation', 'note' => 'The user sees a confirm button for exactly this input. Nothing has happened yet.']];
