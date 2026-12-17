@@ -51,6 +51,9 @@ class Turn
     private ?string $locale = null;
 
     /** What this answer used, for AnswerCompleted. */
+    /** The confirming actions that were asked once for their missing sentence in this turn. */
+    private array $askedAgain = [];
+
     private array $used = ['model' => null, 'input' => 0, 'output' => 0, 'cache_read' => 0, 'cache_write' => 0, 'actions' => [], 'action_usage' => []];
 
     /** $visitor: the anonymous id of a visitor in the public chat; they have no user and only the guest actions. */
@@ -267,6 +270,12 @@ class Turn
             unset($input[self::SAID]);
         }
         if ($action['confirm']) {
+            // a card without the sentence is not shown at once: the assistant is asked for it, once per action in a turn
+            if ($said === '' && ! self::ownsSaid($action) && ! isset($this->askedAgain[$name])) {
+                $this->askedAgain[$name] = true;
+
+                return ['ok' => false, 'error' => 'Nothing was shown and nothing has happened: "'.self::SAID.'" is missing. Call the action again with the same input and that sentence: what it will do and for whom, in the user\'s language, with names and never ids.'];
+            }
             $id = Conversation::confirmId($name, $input);
             $this->conversation->pending[$id] = ['tool' => $name, 'input' => $input];
             // an action that removes something shows what it will run with under the sentence: the user sees the real values, not only the assistant's words

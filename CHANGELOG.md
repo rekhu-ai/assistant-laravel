@@ -5,6 +5,7 @@ All notable changes to `rekhu/assistant-laravel`. Versions follow [semantic vers
 ## 0.17.3 · 18 December 2026
 
 - **Records are named with a link to their page.** When the assistant names an order, a quote, an invoice or another record that has a page of its own in the page list, it writes it as a link to that page. Several records come as a list, one per line, instead of a row of numbers in a sentence. Nothing to change in your app: it uses the pages the assistant already knows.
+- **A confirm card always carries its sentence.** When the assistant calls an action that needs a confirmation without saying what it will do, no card is shown yet: the assistant is asked for the sentence and calls the action again, in the same answer. The user sees one card, with the sentence on it, and no explanation under the card. Should the sentence still be missing the second time, the card shows as it did before.
 - Same as `@rekhu/assistant-node` 0.11.3.
 
 ## 0.17.2 · 15 December 2026

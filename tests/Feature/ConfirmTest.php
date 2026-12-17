@@ -90,7 +90,7 @@ final class ConfirmTest extends TestCase
 
     public function test_confirm_false_runs_a_changing_route_at_once(): void
     {
-        $events = $this->ask('pin_note', ['note' => '4']);
+        $events = $this->ask('pin_note', ['note' => '4'], true);
 
         $this->assertSame(['pin 4'], ConfirmedController::$ran);
         $this->assertNull(collect($events)->firstWhere('kind', 'confirm'));
@@ -99,7 +99,7 @@ final class ConfirmTest extends TestCase
 
     public function test_a_read_runs_at_once_without_a_card(): void
     {
-        $events = $this->ask('list_notes', []);
+        $events = $this->ask('list_notes', [], true);
 
         $this->assertSame(['index'], ConfirmedController::$ran);
         $this->assertSame([], array_values(array_filter($events, fn ($e) => ($e['type'] ?? null) === 'card')));
@@ -134,11 +134,11 @@ final class ConfirmTest extends TestCase
 
     public function test_a_tool_class_runs_at_once_when_it_reads_or_says_confirm_false(): void
     {
-        $read = $this->ask('free_tables', []);
+        $read = $this->ask('free_tables', [], true);
         $this->assertSame(['free'], ConfirmedController::$ran);
         $this->assertSame([], array_values(array_filter($read, fn ($e) => ($e['type'] ?? null) === 'card')));
 
-        $changed = $this->ask('mark_seen', []);
+        $changed = $this->ask('mark_seen', [], true);
         $this->assertSame(['free', 'seen'], ConfirmedController::$ran);
         $this->assertNull(collect($changed)->firstWhere('kind', 'confirm'));
         $this->assertNotNull(collect($changed)->firstWhere('kind', 'done'));
@@ -231,6 +231,19 @@ final class ConfirmTest extends TestCase
         Http::assertSent(fn ($r) => str_contains(json_encode($r['messages'] ?? []), 'without a description from you'));
     }
 
+    public function test_an_action_called_without_its_sentence_is_asked_again_before_any_card_shows(): void
+    {
+        $this->queue[] = $this->streamed([['type' => 'tool_use', 'id' => 'tu_a', 'name' => 'add_note', 'input' => ['text' => 'Call']]], 'tool_use');
+        $this->queue[] = $this->streamed([['type' => 'tool_use', 'id' => 'tu_b', 'name' => 'add_note', 'input' => ['text' => 'Call', 'what_will_happen' => 'I will add the note "Call".']]], 'tool_use');
+        $this->queue[] = $this->streamed([['type' => 'text', 'text' => 'You can confirm.']], 'end_turn');
+        $events = $this->events($this->actingAs($this->user())->withHeaders($this->headers())->post('/rekhu/assistant/chat', ['message' => 'Please do it'])->streamedContent());
+        $cards = collect($events)->where('kind', 'confirm')->values();
+
+        $this->assertCount(1, $cards);
+        $this->assertSame('I will add the note "Call".', $cards[0]['message']);
+        Http::assertSent(fn ($r) => str_contains(json_encode($r['messages'] ?? []), 'Nothing was shown and nothing has happened'));
+    }
+
     public function test_an_action_with_an_input_of_its_own_under_that_name_keeps_it(): void
     {
         $events = $this->ask('plan_note', ['what_will_happen' => 'the meeting moves']);
@@ -266,9 +279,13 @@ final class ConfirmTest extends TestCase
     }
 
     /** One question the model answers by calling this action; the events of the answer. */
-    private function ask(string $tool, array $input): array
+    private function ask(string $tool, array $input, bool $atOnce = false): array
     {
         $this->queue[] = $this->streamed([['type' => 'tool_use', 'id' => 'tu_'.count(ConfirmedController::$ran), 'name' => $tool, 'input' => $input]], 'tool_use');
+        // without its sentence the action is asked for once more before a card shows: the model calls it again
+        if (! $atOnce && ! is_string($input['what_will_happen'] ?? null)) {
+            $this->queue[] = $this->streamed([['type' => 'tool_use', 'id' => 'tu_again_'.count(ConfirmedController::$ran), 'name' => $tool, 'input' => $input]], 'tool_use');
+        }
         $this->queue[] = $this->streamed([['type' => 'text', 'text' => 'Here you go.']], 'end_turn');
 
         return $this->events($this->actingAs($this->user())->withHeaders($this->headers())->post('/rekhu/assistant/chat', ['message' => 'Please do it'])->streamedContent());
