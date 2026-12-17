@@ -2,6 +2,11 @@
 
 All notable changes to `rekhu/assistant-laravel`. Versions follow [semantic versioning](https://semver.org).
 
+## 0.17.3 · 18 December 2026
+
+- **Records are named with a link to their page.** When the assistant names an order, a quote, an invoice or another record that has a page of its own in the page list, it writes it as a link to that page. Several records come as a list, one per line, instead of a row of numbers in a sentence. Nothing to change in your app: it uses the pages the assistant already knows.
+- Same as `@rekhu/assistant-node` 0.11.3.
+
 ## 0.17.2 · 15 December 2026
 
 - **Hiding leaves the result card alone.** With `message` or `page` among the hidden fields, the card that says an action is done lost its text and its link. What the package itself reads at the top of a result (the card's `message`, its `page`, the cards an action shows) now stays; the same names deeper in the result are hidden as before.
